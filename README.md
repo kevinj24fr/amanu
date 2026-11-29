@@ -1,113 +1,105 @@
-# Amanu
+# Amanu — personal fork
 
-**Records and transcribes online meetings. Automatically.**
+A personal fork of [gsamat/amanu](https://github.com/gsamat/amanu), a macOS
+meeting recorder, kept for two jobs: recording research meetings and capturing
+voice notes. It is macOS only, built from source, and nothing in it reports
+home or updates itself.
 
-Amanu is a free, open-source meeting recorder for macOS and Windows. It works
-with Zoom, Google Meet, Telegram, WhatsApp, and other call apps without sending
-a bot into the meeting. It starts and stops recording on its own, separates
-speakers, writes a detailed summary, and keeps the complete record in an ordinary folder
-on your computer.
+## What this fork changes
 
-[Website](https://amanu.me/) ·
-[Download for macOS](https://github.com/gsamat/amanu/releases/download/v0.6.5/amanu-v0.6.5-macos-universal.dmg) ·
-[Download for Windows](https://github.com/gsamat/amanu/releases/download/windows-v0.6.6/Amanu-0.6.6-Setup.exe) ·
-[MIT license](LICENSE)
+| Change | Why |
+| --- | --- |
+| **No automatic updates.** Sparkle, its update feed and the "Check for updates…" menu items are removed. | The feed and its signing key belonged to upstream, so any update would have replaced this build with theirs. A new version is whatever you build from this repository. |
+| **No product analytics.** The usage reporter, installation identifier, `amanu analytics` command and the setting are removed. | A personal tool; nothing in it should report on its user. A leftover `analytics` key in an old config is ignored. |
+| **Record voice note** in the menu bar (⌘N). | A thought at the Mac is one click away, and is summarized as a note rather than as a meeting. |
+| **Voice-note inbox** (`import.inbox`). | A Voice Memo saved from the iPhone into an iCloud Drive folder arrives as a session on the Mac without opening it. |
+| **Voice-note summaries** (`summary.note_template`). | A monologue has no decisions or action items. Notes get their own prompt: the idea, the reasoning given, how it could be tested, the next step, open questions — and nothing proposed that the speaker did not say. |
+| Builds with Xcode 26.3 / Swift 6.2.4. | One capture callback was rejected by the newer compiler's data-race checks. |
 
-| | macOS | Windows |
-| --- | --- | --- |
-| Requirements | macOS 14.2 or later; universal app | Windows 11 24H2 or later, x64 |
-| Signing | Apple Developer ID, notarized | Microsoft Artifact Signing, Fands Software LLC |
-| Recording | Automatic and manual; microphone and call audio | Automatic and manual; microphone and call audio |
-| Local transcription | Parakeet, Whisper, GigaAM on Apple Silicon | Parakeet, Whisper, GigaAM on x64 |
-| Cloud transcription | AssemblyAI, OpenAI, ElevenLabs | AssemblyAI, OpenAI, ElevenLabs |
-| Summaries | Claude Code, Codex, Anthropic, OpenAI, OpenAI-compatible, Ollama | Claude Code, Codex, Anthropic, OpenAI, OpenAI-compatible, Ollama |
-| Live transcript | Separate local streaming model | Separate local streaming model |
-| Calendar context | Optional | No calendar integration |
+Everything else — automatic recording, separate mic and call tracks, local and
+cloud transcription, speaker naming, crash recovery, the recordings window — is
+upstream's work, described below.
 
-<!-- public-download-versions:start -->
-The current public downloads are macOS **0.6.5** and Windows **0.6.6**.
-<!-- public-download-versions:end -->
+## Install
 
-Release builds read their version from the root `VERSION` file. The platforms
-can be published at different times; release tags and update feeds remain separate.
+Requires full Xcode (not only the Command Line Tools) and CMake.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="landing/assets/shots/en/status-recording-dark.png?v=36e030d5a322">
-  <img alt="Amanu for macOS recording a meeting and showing a live transcript" src="landing/assets/shots/en/status-recording-light.png?v=8c372c3274ad" width="320">
-</picture>
+```sh
+xcode-select -p    # must print /Applications/Xcode.app/Contents/Developer
+brew install cmake
 
-*Recording window on macOS.*
+git clone https://github.com/kevinj24fr/amanu.git ~/Developer/amanu
+cd ~/Developer/amanu && make app
 
-## What Amanu does
+osascript -e 'quit app "Amanu"' 2>/dev/null
+rm -rf /Applications/Amanu.app && cp -R .build/Amanu.app /Applications/ && open /Applications/Amanu.app
+```
+
+To update: `git pull && make app`, then the last two lines again.
+
+- Clone outside an iCloud-synced folder such as `~/Documents`: iCloud tags the
+  bundle with attributes that `codesign` refuses ("resource fork, Finder
+  information, or similar detritus not allowed").
+- If several signing identities share a name, `make app` stops with
+  "ambiguous"; pass the valid one's hash: `make app SIGN_ID=<hash>` (see
+  `security find-identity -v -p codesigning`). Microphone and system-audio
+  permission follow the signing identity, so keep using the same one. Without
+  any certificate the build is signed ad hoc and macOS asks for permission
+  again after each rebuild.
+- "redefinition of module" errors from the SDK mean stale SDK symlinks in
+  `/usr/local/include`; move them aside and rebuild.
+
+`swift test` runs the test suite.
+
+## Voice notes
+
+**At the Mac:** menu bar icon → **Record voice note**, speak, then **Stop
+recording**. The menu bar icon and the Dock icon are both chosen in first-run
+setup (`menu_bar_icon`, `dock_icon`).
+
+**From the iPhone:** create a folder in iCloud Drive, for example `Amanu Inbox`,
+and set it as the voice-note inbox in Settings, or in the config file:
+
+```json
+{ "import": { "inbox": "~/Library/Mobile Documents/com~apple~CloudDocs/Amanu Inbox" } }
+```
+
+Then Voice Memos → Share → Save to Files → `Amanu Inbox`. Amanu imports any
+audio or video file that has sat untouched for ten seconds, asks iCloud to
+download files it has not fetched yet, and afterwards moves each file into
+`Imported/` (or `Failed/`) inside the inbox.
+
+Both routes mark the session `"kind": "note"` in `meta.json`, and its
+`summary.md` follows the note template instead of the meeting one. Edit it in
+Settings → Voice-note template.
+
+A voice note recorded at the Mac still captures system audio; anything playing
+at the time appears in the transcript as a second speaker.
+
+## What Amanu does (from upstream)
 
 - **Records meetings automatically.** Amanu notices when a call app is using
-  the microphone, adds optional calendar context on macOS, and stops when
-  the call ends. Manual controls are always there too.
+  the microphone, adds optional calendar context, and stops when the call
+  ends. Manual controls are always there too.
 - **Produces a speaker-attributed transcript.** Your microphone and the other
   side of the call remain distinct, with diarization inside each side when the
   transcription engine supports it.
-- **Puts names to voices.** Amanu uses evidence in the transcript and, on
-  macOS, optional calendar participants. It accepts a name only when
-  confidence is high. You can manually correct the rest.
-- **Writes a detailed summary.** The result covers the topic, key points,
-  decisions, action items, and open questions. Amanu uses the models you choose
-  instead of imposing a budget model of its own.
-- **Shows its work.** The macOS status window, menu bar, and Dock icon, or the
-  Windows recording window and system tray, make it clear when a recording is
-  running. An optional live transcript streams locally while you speak,
-  independently of the engine chosen for the final transcript.
-- **Keeps one folder per meeting.** Audio, transcript, speaker names, summary,
-  metadata, and processing logs are ordinary files that you own and can give
-  to other tools.
+- **Puts names to voices**, from evidence in the transcript and optional
+  calendar participants, accepting a name only when confidence is high.
+- **Writes a summary** with the model you choose: Claude Code, Codex, the
+  Anthropic or OpenAI APIs, an OpenAI-compatible server, or a local Ollama.
+- **Transcribes locally or in the cloud.** Parakeet, Whisper and GigaAM run on
+  Apple Silicon; AssemblyAI, OpenAI and ElevenLabs are the cloud options. An
+  optional live transcript always runs locally.
+- **Keeps one folder per session.** Audio, transcript, speaker names, summary,
+  metadata and processing logs are ordinary files.
 
-## Local when you want it, powerful when you need it
+Recording always happens on the Mac. What leaves it depends on the
+transcription and summary backends chosen; see the [privacy notice](PRIVACY.md).
 
-Recording always happens on your computer. Amanu can also transcribe and
-summarize a meeting without sending its contents anywhere:
+## What a session leaves behind
 
-- Parakeet, Whisper, and GigaAM provide local transcription. macOS local
-  transcription requires Apple Silicon; the Windows app bundles its x64
-  runtime and downloads the selected model from Settings.
-- The optional live transcript runs locally.
-- Ollama can write summaries locally when its Base URL is localhost/loopback.
-
-Cloud models are available when quality or convenience matters more than
-staying entirely offline. On both platforms, AssemblyAI, OpenAI, and ElevenLabs
-can transcribe; Claude Code, Codex, Anthropic, and OpenAI can write summaries.
-Within each model family, Amanu prefers an existing CLI subscription to the corresponding metered API
-key and falls through to the next configured backend when a subscription is
-exhausted.
-
-Local models must be downloaded before offline use. Speaker naming follows
-summaries by default; choose Ollama for summaries and keep naming on
-`summary` for fully local processing. Claude Code and Codex use a signed-in
-subscription and still send the transcript to their provider. On Windows,
-Settings can detect their standalone tools and supported desktop-bundled
-CLIs, including Claude Desktop from the Microsoft Store. A desktop app being
-signed in does not always sign its CLI in; use the Sign in control in Settings.
-
-On macOS 0.6.1, Codex uses its own configured model; `summary.openai_model`
-applies only to the OpenAI API. The Windows model-setting behavior is
-described below.
-
-There is no Amanu account and no hosted meeting library. No meeting content
-leaves your computer when all transcription, summary, and speaker-naming
-backends are configured to run locally. Cloud and CLI summary backends receive
-the transcript plus available meeting context such as its title and, on macOS,
-calendar participants. Ollama keeps that work on your computer when it is
-configured with a localhost/loopback Base URL. The data-flow description for
-both platforms is in the [privacy notice](PRIVACY.md).
-Work that cannot run without a network is marked as deferred and
-resumed later instead of being silently dropped. A summary or naming pass that
-keeps reaching a model without getting an answer stops after five tries, until its
-settings, keys or backends change.
-
-The macOS app sends no product-usage analytics.
-
-## What a meeting leaves behind
-
-A typical retained session on macOS looks like this; Windows uses the same
-artifact names under `%USERPROFILE%\Amanu Recordings`:
+A typical retained session looks like this:
 
 ```text
 ~/Recordings/2026.09.02-1400 Weekly sync/
@@ -132,215 +124,17 @@ session.
 
 *Meeting library on macOS.*
 
-## Why Amanu is built this way
-
-The less visible parts of Amanu come from failures measured on real calls, not
-from an idealized recording pipeline.
-
-- **No bot, virtual audio device, or kernel extension.** A Core Audio process
-  tap on macOS, or WASAPI process loopback on Windows, captures the call
-  directly. That is why Amanu is not tied to a Zoom or
-  Google Meet integration.
-- **The two sides stay separate.** Amanu records the microphone and system
-  audio independently, aligns them on one clock, and archives them as the left
-  and right channels of one file. AssemblyAI receives the same separation as
-  multichannel audio, so it does not have to guess which side a voice came
-  from by loudness alone.
-- **Recording must not change the meeting.** On macOS, Apple's duplex voice-processing
-  route can attenuate or interrupt playback merely because recording started.
-  Amanu therefore captures the microphone raw by default. After recording,
-  LocalVQE removes acoustic echo from a microphone copy before recognition.
-  A conservative text pass removes remaining exact phrase duplicates. None of
-  this processing affects live playback or the saved source audio.
-- **Capture is crash-recoverable.** The live tracks are uncompressed PCM in
-  CAF containers on macOS and WAV containers on Windows, and are compressed
-  only after the transcript exists. A hard
-  kill can leave an unfinished AAC file unreadable; PCM preserves everything
-  written before the interruption. On the next launch, Amanu adopts the
-  interrupted session and puts it back into the normal processing queue.
-- **The folder is the database.** `meta.json` and the artifacts beside it are
-  the source of truth. There is no separate library to corrupt or migrate, and
-  processing claims prevent the same recording from being processed twice.
-  On macOS this also coordinates the app and CLI.
-- **The macOS release is signed and notarized.** macOS grants microphone and
-  system-audio access to the responsible app
-  and its code signature. Amanu ships as a Developer ID-signed, hardened, and
-  notarized bundle so those permissions survive updates. Windows releases
-  carry an Authenticode code-signing certificate issued through Microsoft
-  Artifact Signing, identifying the publisher as Fands Software LLC.
-- **No automatic updates on macOS.** This fork has no updater; a new version
-  is whatever you build from this repository. Upstream's Windows app uses
-  Velopack with a separate stable update feed.
-- **Failures become tests.** The macOS automated suite covers interrupted
-  sessions, silent or stalled tracks, route changes, sample-rate mismatches, concurrent
-  processing, transcription fallbacks, and UI regressions. A separate window
-  harness renders the main screens in English and Russian, in light and dark
-  appearances.
-
-The constraints behind these choices are documented in
-[Things that will bite](docs/pitfalls.md). Design notes live in
-[`docs/specs`](docs/specs/).
-
-## Install
-
-### macOS
-
-Install with Homebrew:
-
-```sh
-brew install --cask gsamat/tap/amanu
-```
-
-Or download the disk image from the
-[macOS release](https://github.com/gsamat/amanu/releases/download/v0.6.4/amanu-v0.6.4-macos-universal.dmg), drag
-`Amanu.app` to Applications, and open it. The first-run setup requests
-microphone, system-audio, and optional calendar access, then asks how meetings
-should be transcribed and summarized.
-
-### Windows
-
-Download [Amanu-0.6.6-Setup.exe](https://github.com/gsamat/amanu/releases/download/windows-v0.6.6/Amanu-0.6.6-Setup.exe)
-and run it. The installer includes the .NET and native transcription runtimes;
-you do not need a separate .NET SDK or Python installation.
-
-1. Open Amanu and allow desktop apps to access the microphone in Windows
-   Settings → Privacy & security → Microphone.
-2. In Settings, download a local transcription model or add an AssemblyAI,
-   OpenAI, or ElevenLabs API key.
-3. Choose Claude Code, Codex, an API key, or Ollama for summaries. For offline
-   use, download the local models first and choose local backends for both
-   transcription and summaries.
-4. Enable the live transcript if wanted and download its separate model.
-   Make a short recording and check both sides of the call in the transcript.
-
-Closing the window leaves Amanu in the system tray; use Quit to stop it.
-Start at sign-in can be changed in Settings. Installed copies check the stable
-Windows update feed automatically.
-
-For a copy without an installer, download
-[Amanu-stable-Portable.zip](https://github.com/gsamat/amanu/releases/download/windows-v0.6.6/Amanu-stable-Portable.zip),
-extract the entire archive, and open the top-level `Amanu.exe`. Portable copies
-use the same settings and recordings folders and require manual updates.
-
-#### Scoop
-
-Save the [Amanu manifest](windows/packaging/scoop/amanu.json) as `amanu.json`.
-With [Scoop](https://scoop.sh/) already installed, run this from the folder
-containing that file:
-
-```powershell
-scoop install .\amanu.json
-```
-
-The manifest installs the portable release, verifies its SHA-256, and creates
-an Amanu Start menu shortcut. It is pinned to Windows 0.6.6. To upgrade, quit
-Amanu, run `scoop uninstall amanu`, then install the updated manifest. Recordings
-and settings live outside Scoop's application directory and are retained.
-
-#### WinGet
-
-The package `FandsSoftware.Amanu` has been
-[submitted to Microsoft's community repository](https://github.com/microsoft/winget-pkgs/pull/445053)
-and has passed Microsoft's installation, metadata, and other validation checks.
-It is awaiting review. Once merged and available in the source:
-
-```powershell
-winget install --id FandsSoftware.Amanu --exact --source winget
-```
-
-Until then, use Setup, the portable ZIP, or the Scoop manifest above. The
-[WinGet manifests and maintenance instructions](windows/packaging/winget/README.md)
-are included in this repository. Amanu has no published Chocolatey package yet.
-
 ## Requirements
 
-### macOS
-
 - macOS 14.2 or later.
-- Apple Silicon for local transcription and the live transcript.
-- The distributed app is universal (`arm64` and `x86_64`). On Intel, recording
-  and cloud transcription paths are available, but the app has not yet been
-  validated on physical Intel hardware. See [Old Macs](docs/old-macs.md) for
-  the measured boundaries.
+- Apple Silicon for local transcription and the live transcript. The build is
+  universal, but upstream has not validated it on Intel hardware; see
+  [Old Macs](docs/old-macs.md).
 
-The release is signed with an Apple Developer ID certificate and carries a
-stapled Apple notarization ticket.
-
-### Windows
-
-- Windows 11 24H2 or later on an x64 PC (build 26100 minimum; verified on 25H2). Windows 10, older Windows 11 builds,
-  and native ARM64 packages have not been validated for this release.
-- Microphone access for desktop apps.
-- Internet access for cloud backends and the initial local model downloads.
-  Final transcription models take about 270–890 MB each; the separate live
-  model takes about 750 MB and uses additional memory for both audio tracks.
-- Browser capture includes the call application's process tree, so other tabs
-  in the same browser can be recorded too. Calendar integration is unavailable.
-
-Public installers and the application are Authenticode-signed as **Fands
-Software LLC** through [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/overview).
-Windows validates the publisher's signature; Microsoft is the certificate
-service, while Fands Software LLC is the application's publisher.
-
-## Build from source
-
-### macOS
-
-The macOS app is one Swift 6 package. SwiftPM builds the executable; `make app`
-builds the pinned LocalVQE native assets, then assembles and signs the
-application bundle without an Xcode project. Building from source requires
-CMake as well as Xcode's command-line tools.
-
-```sh
-git clone https://github.com/gsamat/amanu.git
-cd amanu
-make app
-make run-app
-swift test
-```
-
-`make run-app` launches through LaunchServices, which matters because macOS
-attributes privacy permissions to the process responsible for starting the
-capture. A checkout with no signing certificate falls back to ad-hoc signing;
-that is sufficient for development, although macOS may ask for permissions
-again after a rebuild.
-
-Before changing capture, packaging, permissions, or releases, read
-[`CLAUDE.md`](CLAUDE.md), [Things that will bite](docs/pitfalls.md), and
-[Releasing](docs/releasing.md).
-
-### Windows
-
-The Windows app uses C#/.NET 10 and WPF, with a separate core library and
-Velopack packaging. Install the .NET 10 SDK, Git, CMake, and Visual Studio 2022
-C++ Build Tools with the Desktop development with C++ workload and a Windows
-11 SDK. Run PowerShell from a developer environment where CMake and MSVC are
-available.
-
-Windows source currently lives on a separate branch. To reproduce the public
-release, check out its tag:
-
-```powershell
-git clone --branch windows-v0.6.6 https://github.com/gsamat/amanu.git amanu-windows
-cd amanu-windows\windows
-.\scripts\Build-Release.ps1 -Version 0.6.6
-.\artifacts\publish\Amanu.exe
-```
-
-The script runs the core and Windows application tests, builds both pinned
-native transcription runtimes, publishes a self-contained x64 app, and creates
-Setup, a portable ZIP, and the stable update feed in `artifacts\release`.
-Local builds are unsigned unless a signing certificate is supplied. The
-public release workflow signs and verifies the payload and installer through
-Microsoft Artifact Signing.
-
-See [windows/README.md](windows/README.md) for individual build/test commands,
-signing, and release packaging. Build, test, and recording checks must run on
-Windows; a macOS build does not validate the Windows app.
+Before changing capture, packaging or permissions, read [`CLAUDE.md`](CLAUDE.md)
+and [Things that will bite](docs/pitfalls.md).
 
 ## CLI
-
-### macOS
 
 First launch creates `~/.local/bin/amanu`, pointing into the installed app so
 scripts use the same signed program as the UI.
@@ -359,28 +153,7 @@ Run `amanu --help` or `amanu <command> --help` for the complete command-line
 interface. Most people never need it: recording and post-processing are
 automatic, and the app exposes the same controls.
 
-### Windows
-
-Recording, import, retry, and configuration are available in the app and system
-tray. A public Amanu command-line interface is not included in Windows.
-The bundled `transcribe-cli.exe` and live worker processes are internal
-transcription components. Claude Code and Codex CLIs are optional summary
-backends, separate from an Amanu CLI.
-
 ## Configuration
-
-Both platforms expose configuration through Settings, including an Advanced
-tab. Most shared settings use the same names, but platform paths, credentials,
-app identifiers, and hooks differ. Settings saves only overrides of defaults.
-
-| | macOS | Windows |
-| --- | --- | --- |
-| Configuration | `~/.config/amanu/config.json` | `%LOCALAPPDATA%\Amanu Data\config.json` |
-| Default recordings | `~/Recordings` | `%USERPROFILE%\Amanu Recordings` |
-| API keys entered in Settings | `~/.config/amanu/keys/` | Windows Credential Manager (`Amanu/…`) |
-| Call app identifiers | Bundle IDs, such as `us.zoom` | Executable names, such as `Zoom.exe` |
-
-### macOS
 
 Settings writes `~/.config/amanu/config.json`. The file is optional and stores
 only values that differ from the defaults. A compact example:
@@ -508,86 +281,12 @@ only values that differ from the defaults. A compact example:
 Inline and file-based API keys remain supported for compatibility, but the UI
 never displays an inline secret. Environment variables take precedence.
 
-### Windows
 
-Settings writes `%LOCALAPPDATA%\Amanu Data\config.json`. The recordings folder
-is under your user profile by default, outside Documents to avoid OneDrive's
-automatic Documents backup. Existing beta data is migrated on upgrade.
-API keys are entered in Settings and kept in Windows Credential Manager;
-the macOS key-file paths and environment-variable instructions above do not
-apply to Windows.
+## Credits and license
 
-A compact Windows example for local processing:
-
-```json
-{
-  "keep_audio": true,
-  "analytics": false,
-  "interface_language": "auto",
-  "transcription": {
-    "engine": "parakeet",
-    "local_engine": "parakeet"
-  },
-  "summary": {
-    "backend": "ollama",
-    "ollama_base_url": "http://127.0.0.1:11434",
-    "ollama_model": "qwen3:8b"
-  },
-  "speaker_names": { "backend": "summary" }
-}
-```
-
-Download Parakeet in Settings and make the selected Ollama model available
-before using this example offline.
-
-- `transcription.*` supports `enabled`, `engine`, `cloud`, `local_engine`,
-  `language`, `openai.model`, and `assemblyai.speech_model`. Choose `parakeet`,
-  `whisper`, or `gigaam` for local processing, or `assemblyai`, `openai`, or
-  `elevenlabs` for a specific cloud engine. `auto` uses the configured cloud
-  engine when available and otherwise the selected local engine.
-- `summary.*` supports `enabled`, `backend`, `language`, `model`,
-  `openai_model`, `openai_base_url`, `ollama_model`, `ollama_base_url`, and
-  `template`. Backend names are `auto`, `claude-cli`, `anthropic-api`,
-  `codex-cli`, `openai-api`, `ollama`, and `none`. `auto` tries them in that
-  order, ending with Ollama. With the default `openai_model`, Codex uses its
-  own configured model; a different Windows `summary.openai_model` also
-  overrides the Codex CLI model. On macOS 0.6.1, this setting applies only
-  to the OpenAI API.
-- `speaker_names.*` supports `enabled`, `backend`, and `model`. The default
-  backend `summary` follows the summary route and asks no model when summaries
-  are disabled. An explicit backend chooses a separate naming route.
-- `auto_record.*` uses executable names in `apps` and `ignore_apps`; the default
-  start delay is 3 seconds on Windows and 12 seconds on macOS. Other controls
-  cover `enabled`, `mic_activity`, `stop_delay_seconds`, `min_duration_seconds`,
-  `silence_stop_minutes`, and `max_duration_minutes`. Windows has no calendar
-  trigger.
-- `live_transcription.enabled` controls the separate local streaming model.
-  `system_audio` is `app` or `all`; `transcript_echo_filter` removes duplicate
-  far-end speech. Apple's `mic_voice_processing` and LocalVQE's
-  `offline_echo_cancellation` are macOS-only settings.
-- `start_at_login`, `tray_icon`, and `taskbar_icon` control Windows startup and
-  appearance. `recordings_dir`, `keep_audio`, `analytics`, `interface_language`,
-  and `user_name` have the same purposes as on macOS.
-- `on_stop` is an object with `executable` and `arguments`, rather than a shell
-  command. `{session}` in an argument expands to the meeting folder. For
-  example, `{"executable":"notepad.exe","arguments":["{session}\\summary.md"]}`
-  opens the summary after processing. It runs once per session and does not
-  wait for the launched application to close.
-
-## Project
-
-Amanu began as a fork of [digimata/quill](https://github.com/digimata/quill)
-and has since been substantially rewritten. The fork grew into a native app
-with first-run setup, automatic recording, live transcription, speaker naming,
-a resumable processing pipeline, local and cloud backends, crash recovery, a
-regression suite, and signed automatic updates. The Windows edition is a
-separate native C#/.NET and WPF implementation using WASAPI capture. It shares
-the meeting-folder format, local/cloud model choices, and summary conventions
-with macOS, while each platform keeps its own capture, permissions, packaging,
-and update mechanism. Windows build and test instructions are in
-[windows/README.md](windows/README.md). [FORK.md](FORK.md) records the
-project's provenance and explains how the architecture diverged.
-
-The name comes from *amanuensis*: a person whose job is to write down what is
-said. Amanu is free software under the [MIT license](LICENSE); dependency
-licenses are listed in [third-party notices](THIRD-PARTY-NOTICES.md).
+Amanu is by [Samat Galimov](https://github.com/gsamat) and contributors, and
+began as a fork of [digimata/quill](https://github.com/digimata/quill) by Andrew
+Jones; [FORK.md](FORK.md) records that history. Upstream also publishes a
+Windows edition, which is not part of this fork. This fork keeps upstream's
+[MIT license](LICENSE) and copyright notices; dependency licenses are listed in
+[third-party notices](THIRD-PARTY-NOTICES.md).
