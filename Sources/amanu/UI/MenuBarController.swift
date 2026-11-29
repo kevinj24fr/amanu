@@ -31,6 +31,7 @@ final class MenuBarController {
     private let configProblemItem: NSMenuItem
     private let toggleItem: NSMenuItem
     private let pauseItem: NSMenuItem
+    private let noteItem: NSMenuItem
     private let autoRecordItem: NSMenuItem
     private let autoRecordStatus: NSMenuItem
     private let setupItem: NSMenuItem
@@ -38,6 +39,7 @@ final class MenuBarController {
     var onToggle: (() -> Void)?
     var onTogglePause: (() -> Void)?
     var onToggleAutoRecord: (() -> Void)?
+    var onRecordNote: (() -> Void)?
     var onOpenFolder: (() -> Void)?
     var onShowRecordings: (() -> Void)?
     var onImport: (() -> Void)?
@@ -80,6 +82,16 @@ final class MenuBarController {
             keyEquivalent: "r"
         )
         menu.addItem(toggleItem)
+
+        // Beside Start rather than in a submenu: a thought is gone in the
+        // time it takes to find one. Stopping it is the same Stop item as
+        // any recording, so this one is only offered while nothing runs.
+        noteItem = NSMenuItem(
+            title: localised("Record voice note", "Записать голосовую заметку"),
+            action: #selector(noteClicked),
+            keyEquivalent: "n"
+        )
+        menu.addItem(noteItem)
 
         pauseItem = NSMenuItem(
             title: localised("Pause", "Пауза"),
@@ -176,7 +188,7 @@ final class MenuBarController {
         menu.addItem(quit)
 
         for item in [
-            toggleItem, pauseItem, autoRecordItem, showWindow, openFolder,
+            toggleItem, noteItem, pauseItem, autoRecordItem, showWindow, openFolder,
             recordings, importItem, settings, setupItem, about, quit,
             configProblemItem,
         ] {
@@ -273,6 +285,7 @@ final class MenuBarController {
         case .idle:
             stateLabel.title = localised("ready", "готов")
             toggleItem.title = localised("Start recording", "Начать запись")
+            noteItem.isHidden = false
             pauseItem.title = localised("Pause", "Пауза")
             pauseItem.isEnabled = false
             statusItem?.button?.image = Self.icon(color: nil)
@@ -280,6 +293,7 @@ final class MenuBarController {
         case .recording:
             stateLabel.title = localised("● recording · ", "● запись · ") + (elapsed ?? "0:00")
             toggleItem.title = localised("Stop recording", "Остановить запись")
+            noteItem.isHidden = true
             pauseItem.title = localised("Pause", "Пауза")
             pauseItem.isEnabled = true
             statusItem?.button?.image = Self.icon(color: .systemRed)
@@ -289,6 +303,7 @@ final class MenuBarController {
         case .paused:
             stateLabel.title = localised("❙❙ paused · ", "❙❙ пауза · ") + (elapsed ?? "0:00")
             toggleItem.title = localised("Stop recording", "Остановить запись")
+            noteItem.isHidden = true
             pauseItem.title = localised("Resume", "Продолжить")
             pauseItem.isEnabled = true
             statusItem?.button?.image = Self.icon(color: .systemOrange)
@@ -325,6 +340,7 @@ final class MenuBarController {
     }
 
     @objc private func toggleClicked() { onToggle?() }
+    @objc private func noteClicked() { onRecordNote?() }
     @objc private func pauseClicked() { onTogglePause?() }
     @objc private func autoRecordClicked() { onToggleAutoRecord?() }
     @objc private func showWindowClicked() { onShowWindow?() }

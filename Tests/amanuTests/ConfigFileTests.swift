@@ -151,6 +151,21 @@ struct ConfigFileTests {
         }
     }
 
+    @Test("Record voice note is offered only while nothing is recording")
+    @MainActor
+    func voiceNoteItemOnlyWhenIdle() {
+        let menuBar = MenuBarController(visible: false)
+        let title = localised("Record voice note", "Записать голосовую заметку")
+        menuBar.update(state: .idle, elapsed: nil)
+        #expect(menuBar.offeredItemTitles.contains(title))
+        menuBar.update(state: .recording, elapsed: "0:05")
+        #expect(!menuBar.offeredItemTitles.contains(title))
+        menuBar.update(state: .paused, elapsed: "0:05")
+        #expect(!menuBar.offeredItemTitles.contains(title))
+        menuBar.update(state: .idle, elapsed: nil)
+        #expect(menuBar.offeredItemTitles.contains(title))
+    }
+
     @Test("The menu and the status window say it in one line", .freshHome(config: broken))
     @MainActor
     func menuAndStatusWindowSaySo() throws {

@@ -333,6 +333,7 @@ final class AppController {
         menuBar.onToggle = { [weak self] in self?.toggle() }
         menuBar.onTogglePause = { [weak self] in self?.togglePause() }
         menuBar.onToggleAutoRecord = { [weak self] in self?.toggleAutoRecord() }
+        menuBar.onRecordNote = { [weak self] in self?.recordNote() }
         menuBar.onOpenFolder = { [weak self] in self?.openFolder() }
         menuBar.onShowRecordings = { [weak self] in self?.showRecordings() }
         menuBar.onImport = { [weak self] in self?.chooseMediaToImport() }
@@ -623,6 +624,15 @@ final class AppController {
         }
     }
 
+    /// A voice note from the menu bar. No calendar context: an event that
+    /// happens to be on at the time is not what the thought is about, and its
+    /// title would name the folder.
+    private func recordNote() {
+        guard session == nil else { return }
+        autoRecord.noteManualStart()
+        startSession(trigger: .manual, context: .empty, isNote: true)
+    }
+
     private func togglePause() {
         guard let session else { return }
         if session.isPaused {
@@ -727,10 +737,13 @@ final class AppController {
     /// Whether a recording is running once this returns. The auto-record
     /// loop decides from the answer when to try again.
     @discardableResult
-    private func startSession(trigger: RecordingSession.Trigger, context: MeetingContext) -> Bool {
+    private func startSession(
+        trigger: RecordingSession.Trigger, context: MeetingContext, isNote: Bool = false
+    ) -> Bool {
         guard session == nil else { return true }
         do {
-            let newSession = try RecordingSession(root: root, context: context, trigger: trigger)
+            let newSession = try RecordingSession(
+                root: root, context: context, trigger: trigger, isNote: isNote)
             try newSession.start()
             session = newSession
             FileHandle.standardError.write(Data(

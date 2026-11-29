@@ -136,6 +136,46 @@ struct RecordingSessionTests {
         #expect(!exists(session.dir.appendingPathComponent(".recording.json")))
     }
 
+    @Test("A voice note says so in meta.json; a meeting does not")
+    func noteKindOnStop() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let note = try RecordingSession(
+            root: root, isNote: true, mic: FakeMicRecorder(), system: FakeSystemRecorder())
+        try note.start(systemAudioScope: "all")
+        #expect(note.stop(reason: "manual"))
+        #expect(SessionKind.isNote(note.dir))
+
+        let meeting = try RecordingSession(
+            root: root, mic: FakeMicRecorder(), system: FakeSystemRecorder())
+        try meeting.start(systemAudioScope: "all")
+        #expect(meeting.stop(reason: "manual"))
+        #expect(!SessionKind.isNote(meeting.dir))
+    }
+
+    /// A crash mid-note leaves only the manifest; the note is still a note
+    /// once recovery writes its meta.json.
+    @Test("A voice note interrupted by a crash is recovered as a note")
+    func noteKindSurvivesACrash() throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = try RecordingSession(
+            root: root, isNote: true, mic: FakeMicRecorder(), system: FakeSystemRecorder())
+        try session.start(systemAudioScope: "all")
+        try Data(repeating: 1, count: 64).write(to: session.dir.appendingPathComponent("mic.caf"))
+
+        // The process that wrote this manifest is gone.
+        var kept = try manifest(in: session.dir)
+        #expect(kept["kind"] as? String == SessionKind.note)
+        kept["pid"] = 999_999
+        try JSONSerialization.data(withJSONObject: kept)
+            .write(to: session.dir.appendingPathComponent(".recording.json"))
+
+        let recovered = RecordingSession.recoverInterrupted(root: root)
+        #expect(recovered.map(\.lastPathComponent) == [session.dir.lastPathComponent])
+        #expect(SessionKind.isNote(session.dir))
+    }
+
     /// A track that never delivered a buffer has no audio for an offset to
     /// move. Counting it from the session's creation used to shift the track
     /// that did record by however long its own start took.

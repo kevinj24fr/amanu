@@ -46,6 +46,8 @@ final class RecordingSession {
     /// most of meta.json.
     let context: MeetingContext
     let trigger: Trigger
+    /// A voice note rather than a meeting; see `SessionKind`.
+    let isNote: Bool
 
     var title: String? { context.title }
 
@@ -113,12 +115,14 @@ final class RecordingSession {
         root: URL,
         context: MeetingContext = .empty,
         trigger: Trigger = .manual,
+        isNote: Bool = false,
         mic: MicTrackRecorder? = nil,
         system: SystemTrackRecorder? = nil,
         writeFile: @escaping FileWriter = RecordingSession.durableWrite
     ) throws {
         self.context = context
         self.trigger = trigger
+        self.isNote = isNote
         self.tapFamilies = context.appFamilies
         // Built here rather than as default arguments: a default argument is
         // evaluated in the caller's isolation, and these are only ever made
@@ -237,6 +241,7 @@ final class RecordingSession {
             }(),
         ]
         if let title { meta["title"] = title }
+        if isNote { meta["kind"] = SessionKind.note }
         meta.merge(context.metaFields) { current, _ in current }
         if pausedFor > 0 { meta["paused_seconds"] = Int(pausedFor) }
         if !trackEverStalled.isEmpty { meta["stalled_tracks"] = trackEverStalled.sorted() }
@@ -463,6 +468,7 @@ final class RecordingSession {
                 "recovered": true,
             ]
             if let title = manifest["title"] as? String { meta["title"] = title }
+            if let kind = manifest["kind"] as? String { meta["kind"] = kind }
             if let app = manifest["app"] as? String { meta["app"] = app }
             if let calendar = manifest["calendar"] as? [String: Any] {
                 meta["calendar"] = calendar
@@ -548,6 +554,7 @@ final class RecordingSession {
             "files": ["mic": "mic.caf", "system": "system.caf"],
             "trigger": trigger.rawValue,
         ]
+        if isNote { manifest["kind"] = SessionKind.note }
         if let stopped {
             manifest["meta"] = stopped
         } else {
