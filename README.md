@@ -168,11 +168,9 @@ from an idealized recording pipeline.
   notarized bundle so those permissions survive updates. Windows releases
   carry an Authenticode code-signing certificate issued through Microsoft
   Artifact Signing, identifying the publisher as Fands Software LLC.
-- **Updates wait for the recording.** Sparkle checks and installs signed
-  macOS releases, but an update never quits Amanu in the middle of a meeting.
-  Windows uses Velopack with a separate stable update feed. Updates wait
-  until recording and processing are finished; portable copies do not update
-  themselves.
+- **No automatic updates on macOS.** This fork has no updater; a new version
+  is whatever you build from this repository. Upstream's Windows app uses
+  Velopack with a separate stable update feed.
 - **Failures become tests.** The macOS automated suite covers interrupted
   sessions, silent or stalled tracks, route changes, sample-rate mismatches, concurrent
   processing, transcription fallbacks, and UI regressions. A separate window
