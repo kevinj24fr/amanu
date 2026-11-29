@@ -4,8 +4,8 @@ import Foundation
 /// Turns a copy opened straight from the release image into an installed app.
 ///
 /// A compressed DMG is read-only. Running there works for one session, but a
-/// login item points at a volume that disappears when the image is ejected and
-/// Sparkle cannot replace the bundle. Ask before either of those promises is
+/// login item points at a volume that disappears when the image is ejected.
+/// Ask before that promise is
 /// made, copy completely, then launch the installed copy through
 /// LaunchServices so macOS continues attributing permissions to Amanu.
 enum ApplicationRelocation {

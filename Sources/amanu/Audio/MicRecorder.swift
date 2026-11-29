@@ -690,8 +690,12 @@ final class MicRecorder: @unchecked Sendable {
             mScope: kAudioObjectPropertyScopeGlobal,
             mElement: kAudioObjectPropertyElementMain
         )
+        // Unwrapped before the hop: a weak capture reaching the main-queue
+        // closure is a non-Sendable box to Swift 6.2's region checker, while
+        // the recorder itself is Sendable.
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            DispatchQueue.main.async { self?.checkRoute() }
+            guard let self else { return }
+            DispatchQueue.main.async { self.checkRoute() }
         }
         let status = AudioObjectAddPropertyListenerBlock(
             AudioObjectID(kAudioObjectSystemObject), &address, DispatchQueue.main, listener

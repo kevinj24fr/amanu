@@ -33,7 +33,6 @@ final class MenuBarController {
     private let pauseItem: NSMenuItem
     private let autoRecordItem: NSMenuItem
     private let autoRecordStatus: NSMenuItem
-    private let updatesItem: NSMenuItem
     private let setupItem: NSMenuItem
 
     var onToggle: (() -> Void)?
@@ -45,7 +44,6 @@ final class MenuBarController {
     var onShowWindow: (() -> Void)?
     var onShowSettings: (() -> Void)?
     var onShowSetup: (() -> Void)?
-    var onCheckForUpdates: (() -> Void)?
     var onShowAbout: (() -> Void)?
     var onQuit: (() -> Void)?
 
@@ -157,17 +155,6 @@ final class MenuBarController {
         )
         menu.addItem(setupItem)
 
-        // Hidden until someone says there is an updater behind it. A bare
-        // build has nothing to update, and an item that can only report
-        // failure is worse than no item.
-        updatesItem = NSMenuItem(
-            title: localised("Check for updates…", "Проверить обновления…"),
-            action: #selector(checkForUpdatesClicked),
-            keyEquivalent: ""
-        )
-        updatesItem.isHidden = true
-        menu.addItem(updatesItem)
-
         // Where every Mac keeps it, near the bottom rather than at the top:
         // the application menu is the one place About is expected to be
         // first, and an `.accessory` app's application menu is only on
@@ -190,7 +177,7 @@ final class MenuBarController {
 
         for item in [
             toggleItem, pauseItem, autoRecordItem, showWindow, openFolder,
-            recordings, importItem, settings, setupItem, updatesItem, about, quit,
+            recordings, importItem, settings, setupItem, about, quit,
             configProblemItem,
         ] {
             item.target = self
@@ -232,12 +219,6 @@ final class MenuBarController {
 
     /// Whether the icon is currently in the menu bar.
     var isVisible: Bool { statusItem != nil }
-
-    /// Show or hide **Check for updates…**. Only a real application bundle
-    /// can be replaced by Sparkle, so only a real application bundle offers it.
-    func updatesAvailable(_ available: Bool) {
-        updatesItem.isHidden = !available
-    }
 
     /// Show or hide **Setup…**. The wizard is the first run, and once it has
     /// been through, the same form is in Settings for good — what the wizard
@@ -352,7 +333,6 @@ final class MenuBarController {
     @objc private func openFolderClicked() { onOpenFolder?() }
     @objc private func showRecordingsClicked() { onShowRecordings?() }
     @objc private func importClicked() { onImport?() }
-    @objc private func checkForUpdatesClicked() { onCheckForUpdates?() }
     @objc private func showAboutClicked() { onShowAbout?() }
     @objc private func quitClicked() { onQuit?() }
 }

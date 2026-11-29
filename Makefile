@@ -40,17 +40,6 @@ BUILT_ICON = .build/app-icon
 DIST       = dist
 DMG        = $(DIST)/amanu-v$(VERSION)-macos-universal.dmg
 
-# Sparkle arrives as a binary framework in SwiftPM's artifact cache. There is
-# no Xcode "Embed Frameworks" phase here, so `make app` copies it in and signs
-# it by hand. Lazily expanded on purpose: the artifact only exists after
-# `swift build` has resolved it, which happens inside the recipe below.
-#
-# The slice named for both architectures is the universal one. Matched exactly
-# rather than by prefix: a single-architecture Sparkle would link and sign
-# fine here and only fail to launch on the Macs this build exists for.
-SPARKLE_FW = $(shell find .build/artifacts/sparkle -type d -name Sparkle.framework \
-	-path '*macos-arm64_x86_64*' 2>/dev/null | head -1)
-#
 # The package's own binary targets sit under a directory SwiftPM names after
 # the checkout's folder, not after the package: `amanu` in the main checkout,
 # something else in a worktree. Hence the wildcard, and `extract` left out.
@@ -124,10 +113,6 @@ app: build $(ICON)
 		$(APP)/Contents/Resources/Licenses/FluidAudio-vbx-LICENSE.md
 	@cp .build/checkouts/swift-argument-parser/LICENSE.txt \
 		$(APP)/Contents/Resources/Licenses/swift-argument-parser-LICENSE.txt
-	@cp .build/checkouts/Sparkle/LICENSE \
-		$(APP)/Contents/Resources/Licenses/Sparkle-LICENSE
-	@cp .build/checkouts/Sparkle/Vendor/ed25519-sparkle/license.txt \
-		$(APP)/Contents/Resources/Licenses/Sparkle-ed25519-LICENSE.txt
 	@cp Resources/Licenses/whisper.cpp-LICENSE \
 		$(APP)/Contents/Resources/Licenses/whisper.cpp-LICENSE
 	@cp Resources/Licenses/transcribe.cpp-LICENSE \
@@ -142,11 +127,9 @@ app: build $(ICON)
 		&& test -s $(APP)/Contents/Resources/THIRD-PARTY-NOTICES.md \
 		&& test -s $(APP)/Contents/Resources/Models/localvqe-v1.4-aec-200K-f32.gguf \
 		&& test -s $(APP)/Contents/Resources/LocalVQE-verification.json \
-		&& test "$$(find $(APP)/Contents/Resources/Licenses -type f | wc -l | tr -d ' ')" = 12
-	@test -n "$(SPARKLE_FW)" || (echo "Sparkle.framework not found — run swift build first"; exit 1)
+		&& test "$$(find $(APP)/Contents/Resources/Licenses -type f | wc -l | tr -d ' ')" = 10
 	@test -n "$(WHISPER_FW)" || (echo "whisper.framework not found — run swift build first"; exit 1)
 	@test -n "$(TRANSCRIBE_FW)" || (echo "CTranscribe.framework not found — run swift build first"; exit 1)
-	@cp -R "$(SPARKLE_FW)" $(APP)/Contents/Frameworks/
 	@cp -R "$(WHISPER_FW)" $(APP)/Contents/Frameworks/
 	@cp -R "$(TRANSCRIBE_FW)" $(APP)/Contents/Frameworks/
 	@# transcribe.cpp 0.2.0 ships the macOS framework with duplicated top-level
@@ -165,10 +148,6 @@ app: build $(ICON)
 	@ln -s Versions/Current/Modules $(APP)/Contents/Frameworks/CTranscribe.framework/Modules
 	@ln -s Versions/Current/Resources $(APP)/Contents/Frameworks/CTranscribe.framework/Resources
 	@test -L $(APP)/Contents/Frameworks/CTranscribe.framework/Versions/Current
-	@# Sparkle's XPC services exist so a sandboxed app can still download and
-	@# install; amanu is not sandboxed, so they are two more binaries to sign,
-	@# notarize and ship for nothing.
-	@rm -rf $(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices
 	@[ -x $(HOME)/.local/bin/unlock-signing-keychain ] \
 		&& $(HOME)/.local/bin/unlock-signing-keychain >/dev/null 2>&1 || true
 	@echo "signing app as: $(SIGN_ID)"
@@ -178,10 +157,7 @@ app: build $(ICON)
 	@for nested in \
 		$(APP)/Contents/Frameworks/liblocalvqe.dylib \
 		$(APP)/Contents/Frameworks/whisper.framework \
-		$(APP)/Contents/Frameworks/CTranscribe.framework \
-		$(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate \
-		$(APP)/Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app \
-		$(APP)/Contents/Frameworks/Sparkle.framework ; do \
+		$(APP)/Contents/Frameworks/CTranscribe.framework ; do \
 		codesign --force --sign "$(SIGN_ID)" --options runtime --timestamp "$$nested" \
 			2>/dev/null \
 		|| codesign --force --sign "$(SIGN_ID)" --options runtime --timestamp=none "$$nested" ; \

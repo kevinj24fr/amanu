@@ -156,7 +156,6 @@ struct Run: ParsableCommand {
         controller.onSetupAvailable = { available in
             MainActor.assumeIsolated { delegate.setupAvailable(available) }
         }
-        delegate.onCheckForUpdates = { MainActor.assumeIsolated { controller.checkForUpdates() } }
         delegate.onShowAbout = { MainActor.assumeIsolated { controller.showAbout() } }
         app.delegate = delegate
         app.mainMenu = Self.mainMenu(settingsTarget: delegate)
@@ -246,13 +245,6 @@ final class AppController {
         }
         return setup
     }()
-    /// Sparkle, and amanu's rule that a meeting outranks an update. Lazy only
-    /// so that its gate can ask `self` whether a recording is running; it is
-    /// built in `init` all the same, where the menu asks whether updates are
-    /// available at all.
-    private lazy var updates = AppUpdates(
-        gate: UpdateGate(isRecording: { [weak self] in self?.isRecording == true })
-    )
     private let transcription = TranscriptionCoordinator()
     /// The sweep of the recordings folder, after the queue and one at a time
     /// — see `SweepScheduler`. It sweeps whatever folder is current when it
@@ -348,11 +340,9 @@ final class AppController {
         menuBar.onShowWindow = { [weak self] in self?.showWindow() }
         menuBar.onShowSettings = { [weak self] in self?.showSettings() }
         menuBar.onShowSetup = { [weak self] in self?.showSetup() }
-        menuBar.onCheckForUpdates = { [weak self] in self?.updates.checkForUpdates() }
         menuBar.onShowAbout = { [weak self] in self?.showAbout() }
         menuBar.onQuit = { NSApp.terminate(nil) }
         menuBar.update(state: .idle, elapsed: nil)
-        menuBar.updatesAvailable(updates.isAvailable)
 
         window.onToggle = { [weak self] in self?.toggle() }
         window.onTogglePause = { [weak self] in self?.togglePause() }
@@ -512,8 +502,6 @@ final class AppController {
     /// Start or stop by signal — `kill -USR1 $(pgrep -x amanu)` — so a hotkey
     /// tool can drive recording without going through the menu.
     func toggleRecording() { toggle() }
-
-    func checkForUpdates() { updates.checkForUpdates() }
 
     /// Both menu commands end here, so there is one picker and one import
     /// pipeline regardless of where a person starts from.
@@ -823,8 +811,6 @@ final class AppController {
         self.session = nil
         present(.idle, elapsed: nil)
         adoptPendingRoot()
-        // If Sparkle was told to wait for this recording, it has waited.
-        updates.recordingDidFinish()
 
         // A mic that opened for a few seconds was never a meeting. Throwing
         // these away is what keeps the recordings folder worth opening — but

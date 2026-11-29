@@ -424,7 +424,6 @@ struct InterfaceLanguageTests {
     private static func readableMenuBar() -> [String] {
         _ = NSApplication.shared
         let menuBar = MenuBarController()
-        menuBar.updatesAvailable(true)
         menuBar.setupAvailable(true)
         menuBar.updateAutoRecord(enabled: true, decision: "amanu")
         menuBar.updateConfigProblem(Config.Problem.unreadable(reason: "1").headline)

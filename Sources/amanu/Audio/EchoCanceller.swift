@@ -92,7 +92,7 @@ enum EchoCancellationError: Error, CustomStringConvertible {
 
 /// Dynamically loaded so SwiftPM can build and test without linking a
 /// machine-specific binary. `make localvqe` creates the universal dylib that
-/// `make app` embeds and signs beside Sparkle.
+/// `make app` embeds and signs.
 private final class LocalVQEBackend: EchoCancellationBackend {
     private typealias New = @convention(c) (UnsafePointer<CChar>?) -> UInt
     private typealias Free = @convention(c) (UInt) -> Void

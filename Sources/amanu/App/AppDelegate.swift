@@ -19,7 +19,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var onShowSettings: (() -> Void)?
     var onShowSetup: (() -> Void)?
     var onImport: (() -> Void)?
-    var onCheckForUpdates: (() -> Void)?
     var onShowAbout: (() -> Void)?
     /// Answers whether ⌘Q needs to ask first. The default gate knows of no
     /// recording, which is the right answer for a delegate nobody wired up.
@@ -101,6 +100,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func showSettingsClicked(_ sender: Any?) { onShowSettings?() }
     @objc func showSetupClicked(_ sender: Any?) { onShowSetup?() }
     @objc func importClicked(_ sender: Any?) { onImport?() }
-    @objc func checkForUpdatesClicked(_ sender: Any?) { onCheckForUpdates?() }
     @objc func showAboutClicked(_ sender: Any?) { onShowAbout?() }
 }

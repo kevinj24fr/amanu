@@ -44,13 +44,6 @@ extension Run {
         // until something else happens to change it.
         setup.isHidden = !SetupState.isPending
         appMenu.addItem(setup)
-        let updates = NSMenuItem(
-            title: localised("Check for updates…", "Проверить обновления…"),
-            action: #selector(AppDelegate.checkForUpdatesClicked(_:)),
-            keyEquivalent: ""
-        )
-        updates.target = settingsTarget
-        appMenu.addItem(updates)
         appMenu.addItem(.separator())
         // Quit routes through terminate so the delegate is asked first — it
         // stops to ask when a meeting is being recorded — and so
