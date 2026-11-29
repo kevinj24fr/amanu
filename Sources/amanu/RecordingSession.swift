@@ -23,13 +23,6 @@ final class RecordingSession {
         case systemAudio(Error)
         case microphone(Error)
 
-        var analyticsComponent: String {
-            switch self {
-            case .systemAudio: return "system_audio"
-            case .microphone: return "microphone"
-            }
-        }
-
         var description: String {
             switch self {
             case .systemAudio(let error): return "system audio: \(error)"
@@ -184,7 +177,6 @@ final class RecordingSession {
             abandonFolder()
             throw StartFailure.microphone(error)
         }
-        Analytics.track(.recordingStarted, [.trigger: .text(trigger.rawValue)])
         let watchdog = Timer(timeInterval: Self.watchdogInterval, repeats: true) { [weak self] _ in
             // Same idiom as AppController's elapsed-time ticker: the timer
             // fires on the main run loop, so promote that to the type system
@@ -274,20 +266,6 @@ final class RecordingSession {
             writeManifest(stopped: meta)
             finished = false
         }
-
-        let length = ended.timeIntervalSince(startedAt)
-        let systemHeardSomething = system.lastSoundAt != nil
-        Analytics.track(.recordingFinished, [
-            .trigger: .text(trigger.rawValue),
-            .durationBucket: Analytics.durationBucket(seconds: length),
-            .liveUsed: .flag(liveAudioEverInstalled),
-            .systemAudio: .flag(systemHeardSomething),
-        ])
-        if !systemHeardSomething, length > 60 {
-            Analytics.track(.systemTrackSilent, [
-                .durationBucket: Analytics.durationBucket(seconds: length),
-            ])
-        }
         return finished
     }
 
@@ -295,12 +273,9 @@ final class RecordingSession {
     /// recording. Installing midway through a meeting deliberately receives
     /// only new buffers, so enabling live text never performs catch-up work.
     func installLiveAudioSinks(mic micSink: LiveAudioSink?, system systemSink: LiveAudioSink?) {
-        if micSink != nil || systemSink != nil { liveAudioEverInstalled = true }
         mic.installLiveAudioSink(micSink)
         system.installLiveAudioSink(systemSink)
     }
-
-    private var liveAudioEverInstalled = false
 
     // MARK: - pause
 
@@ -353,11 +328,6 @@ final class RecordingSession {
     /// few seconds is a false positive, and keeping it means the recordings
     /// folder fills with rubbish nobody deletes.
     func discard() {
-        Analytics.track(.recordingDiscarded, [
-            .trigger: .text(trigger.rawValue),
-            .durationBucket: Analytics.durationBucket(
-                seconds: Date().timeIntervalSince(startedAt)),
-        ])
         try? FileManager.default.removeItem(at: dir)
     }
 
@@ -516,11 +486,6 @@ final class RecordingSession {
                 continue
             }
             try? fm.removeItem(at: manifestURL)
-            Analytics.track(.sessionInterrupted, [
-                .trigger: .text(manifest["trigger"] as? String ?? Trigger.manual.rawValue),
-                .durationBucket: Analytics.durationBucket(
-                    seconds: ended.timeIntervalSince(started ?? ended)),
-            ])
             recovered.append(dir)
         }
 

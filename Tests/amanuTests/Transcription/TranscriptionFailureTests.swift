@@ -71,8 +71,8 @@ struct TranscriptionFailureTests {
             "started": "2026-09-28T09:00:00Z", "stage": "transcribe",
         ]).write(to: SessionClaim.url(held))
 
-        #expect(TranscriptionFailurePolicy.record(Refused(), for: held, engine: nil) == .retired)
-        #expect(TranscriptionFailurePolicy.record(Refused(), for: free, engine: nil) == .retired)
+        #expect(TranscriptionFailurePolicy.record(Refused(), for: held) == .retired)
+        #expect(TranscriptionFailurePolicy.record(Refused(), for: free) == .retired)
 
         #expect(FileManager.default.fileExists(atPath: held.appendingPathComponent("mic.caf").path),
                 "the tracks were compressed under somebody else's claim")

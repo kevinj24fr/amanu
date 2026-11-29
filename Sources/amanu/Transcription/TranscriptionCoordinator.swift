@@ -200,7 +200,7 @@ actor TranscriptionCoordinator {
                 log(dir, "transcription failed: \(error)")
                 lastFailure = dir.lastPathComponent
                 let outcome = TranscriptionFailurePolicy.record(
-                    error, for: dir, engine: current, notify: !environmentalFailureNoted)
+                    error, for: dir, notify: !environmentalFailureNoted)
                 if outcome == .environmental {
                     environmentalFailureNoted = true
                     heldBack.append(dir)
@@ -259,7 +259,7 @@ actor TranscriptionCoordinator {
             // The transcript asked for exists: whoever wrote it did the work.
         } catch {
             log(dir, "transcription failed: \(error)")
-            TranscriptionFailurePolicy.record(error, for: dir, engine: current)
+            TranscriptionFailurePolicy.record(error, for: dir)
             await releaseEngine()
             throw error
         }
@@ -273,10 +273,8 @@ actor TranscriptionCoordinator {
         // is decided while the answers are in a file that cannot be read.
         try Config.requireReadable()
         current = nil
-        var fallbackUsed = false
-        let engine: TranscriptionEngine
         do {
-            engine = try await transcribe(dir)
+            try await transcribe(dir)
         } catch let done as AlreadyTranscribed {
             throw done
         } catch {
@@ -290,15 +288,8 @@ actor TranscriptionCoordinator {
                   let failed = current, EngineResolver.isCloud(failed),
                   TranscriptionFailurePolicy.looksLikeNetworkTrouble(error)
             else { throw error }
-            let local = Config.transcriptionLocalEngine()
             log(dir, "cloud transcription failed (\(error)) — retrying locally")
-            Analytics.track(.transcriptFallback, [
-                .fromEngine: .text(failed.name),
-                .toEngine: .text(local),
-                .reason: .text(Analytics.reason(for: error).rawValue),
-            ])
-            fallbackUsed = true
-            engine = try await transcribe(dir, with: try await engines.localFallback())
+            try await transcribe(dir, with: try await engines.localFallback())
         }
         // After the transcript, never instead of it: transcript.json is the
         // completion marker, so anything that runs before it risks retiring a
@@ -308,12 +299,6 @@ actor TranscriptionCoordinator {
         // Outside `transcribe` rather than at the end of it because both take
         // the session's claim, and a claim held while asking for a second one
         // would refuse itself.
-        Analytics.track(.transcriptFinished, [
-            .engine: .text(engine.name),
-            .model: .text(AnalyticsCatalogue.transcriptionModel(
-                engine: engine.name, provenance: engine.model)),
-            .fallbackUsed: .flag(fallbackUsed),
-        ])
         await PostProcessor.finish(dir)
         notifyUser(
             title: localised("amanu — transcript ready", "amanu — расшифровка готова"),

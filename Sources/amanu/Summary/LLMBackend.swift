@@ -13,8 +13,8 @@ import Foundation
 /// expired key, an exhausted subscription, or a plane.
 struct LLMBackend: Sendable {
     let name: String
-    /// Exact local/configured model used for the call. It stays local;
-    /// analytics allow-lists it before sending anything.
+    /// Exact local/configured model used for the call. It is written to
+    /// speakers.json and into the failure fingerprint, and goes nowhere else.
     let model: String?
     /// How many characters of prompt this backend can be trusted to read
     /// whole, when that is fewer than the callers' own default. Callers cut

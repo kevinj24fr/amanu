@@ -34,23 +34,19 @@ request to a cloud or CLI model as described above.
 
 ## Product analytics
 
-Product-usage reporting is enabled by default and can be disabled in first-run
-setup or Settings on both platforms, or with `amanu analytics off` on macOS. It
-sends a small closed set of events with a random installation identifier to
-`stats.amanu.me`. It never includes recordings, transcripts, summaries, calendar
-contents, names, paths, keys, or error text. The complete event and field list,
-retention period, and deletion instructions are in [What Amanu sends](docs/analytics.md).
+This macOS build has no product analytics. It keeps no installation
+identifier, sends no usage events, and has no reporting server to send them to.
+An `analytics` key left in `config.json` by an earlier build is ignored.
 
 ## Updates and model downloads
 
-On macOS, Sparkle checks `amanu.me/appcast.xml` for updates and downloads a
-selected release from GitHub. Installed Windows copies check the separate stable
-Velopack feed on GitHub; portable copies do not update themselves. Local model
-setup downloads model files from their hosting services, including Hugging Face.
-These requests expose ordinary network metadata such as the IP address and user
-agent to the destination; they do not include meeting content. The
-product-analytics switch controls usage reporting separately from updates and
-model downloads.
+This macOS build does not check for updates; a new version is installed by
+building and replacing it by hand. Installed Windows copies check the separate
+stable Velopack feed on GitHub; portable copies do not update themselves. Local
+model setup downloads model files from their hosting services, including
+Hugging Face. These requests expose ordinary network metadata such as the IP
+address and user agent to the destination; they do not include meeting
+content.
 
 ## Website analytics
 

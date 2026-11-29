@@ -42,9 +42,7 @@ enum SetupPermissions {
         guard microphone() == .notAsked else { return microphone() }
         _ = await AVCaptureDevice.requestAccess(for: .audio)
         ThisTurn.forget()
-        let answer = microphone()
-        Analytics.track(answer == .granted ? .micGranted : .micDenied)
-        return answer
+        return microphone()
     }
 
     // MARK: - calendar
@@ -158,18 +156,13 @@ enum SetupPermissions {
             // moment is amanu itself.
             try recorder.start(writingTo: scratch, scope: .everything)
         } catch {
-            Analytics.track(.systemAudioSilent, [
-                .reason: .text(Analytics.Reason.refused.rawValue),
-            ])
             return .refused("\(error)")
         }
 
         await playTone()
         recorder.stop()
 
-        let result: SystemAudioResult = recorder.lastSoundAt == nil ? .silent : .heard
-        Analytics.track(result == .heard ? .systemAudioHeard : .systemAudioSilent)
-        return result
+        return recorder.lastSoundAt == nil ? .silent : .heard
     }
 
     /// A short, quiet tone through the default output. Quiet because someone

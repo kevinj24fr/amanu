@@ -102,11 +102,7 @@ resumed later instead of being silently dropped. A summary or naming pass that
 keeps reaching a model without getting an answer stops after five tries, until its
 settings, keys or backends change.
 
-Anonymous product-usage reporting is enabled by default with a random install
-UUID. The last control in first-run setup, and the same control in Settings,
-turns it off. Recordings, transcripts, summaries, calendar contents, names,
-paths, keys, and error text are never included. The complete event and field
-list is public in [What Amanu sends](docs/analytics.md).
+The macOS app sends no product-usage analytics.
 
 ## What a meeting leaves behind
 
@@ -395,7 +391,6 @@ only values that differ from the defaults. A compact example:
 {
   "recordings_dir": "~/Recordings",
   "keep_audio": false,
-  "analytics": true,
   "interface_language": "auto",
   "transcription": {
     "enabled": true,
@@ -427,7 +422,7 @@ only values that differ from the defaults. A compact example:
 
 - `recordings_dir` selects the session folder; `keep_audio` retains the compact
   stereo archive after a successful transcript; `on_stop` is a shell command
-  run after processing; `analytics` controls anonymous product-usage reporting.
+  run after processing.
 - `on_stop` gets the session folder as its only argument and runs once per
   transcript, after naming and summarizing have had their pass — done,
   turned off, failed, or deferred for want of a model (a summary that arrives

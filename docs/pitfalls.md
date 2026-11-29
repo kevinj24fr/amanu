@@ -275,8 +275,8 @@ what keeps that true.
 
 ## Tests have a home of their own
 
-Everything under `~` that amanu reads or writes — the config file, setup and
-analytics state, the key drawer, the shared key files, the API keys in the
+Everything under `~` that amanu reads or writes — the config file, the setup
+state, the key drawer, the shared key files, the API keys in the
 environment, the tools a login shell finds and the models they reach — goes
 through `Home.current`. In a test process that is a sandbox, decided by the
 code being linked into an `.xctest` bundle, so no test reads the developer's

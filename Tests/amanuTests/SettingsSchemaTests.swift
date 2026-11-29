@@ -239,8 +239,6 @@ struct SettingsSchemaTests {
             // The two switches under "Where amanu shows up".
             "menu_bar_icon",
             "dock_icon",
-            // The final, default-on switch in both Setup and Settings.
-            "analytics",
         ])
     }
 
@@ -331,7 +329,6 @@ struct SettingsSchemaTests {
         #expect(schema(.keepAudio) == .flag(Config.keepAudio()))
         #expect(schema(.transcriptionEngine) == .string(Config.transcriptionEngine()))
         #expect(schema(.systemAudio) == .string(Config.systemAudioScope()))
-        #expect(schema(.analytics) == .flag(AnalyticsIdentity.isEnabled()))
     }
 
     /// A setting whose default is described in words has no value to fall
@@ -398,6 +395,24 @@ struct SettingsSchemaTests {
           """#))
     func usableValuesAreQuiet() {
         #expect(Config.problems().isEmpty, "\(Config.problems())")
+    }
+
+    /// This build has no usage reporting, but a config file written by one
+    /// that did may still carry its switch. A leftover key is nobody's mistake
+    /// and nothing reads it, so it is neither reported nor lost on a write.
+    @Test("A leftover analytics key is passed over in silence and kept",
+          .freshHome(config: #"{ "analytics": false, "keep_audio": true }"#))
+    func leftoverAnalyticsKeyIsQuiet() {
+        #expect(Config.problems().isEmpty, "\(Config.problems())")
+        if case .warn = DoctorReport.checkConfig().status {
+            Issue.record("the doctor warned about a leftover key")
+        }
+        #expect(Config.update(path: ["keep_audio"], value: false))
+        guard case .parsed(let json) = Config.file() else {
+            Issue.record("the file no longer parses")
+            return
+        }
+        #expect(json["analytics"] as? Bool == false)
     }
 
     /// The settings window on an Intel Mac renders neither of these — there is
