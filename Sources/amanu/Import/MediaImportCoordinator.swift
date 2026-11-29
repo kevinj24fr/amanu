@@ -44,6 +44,9 @@ actor MediaImportCoordinator {
     private let root: URL
     private let normalizer: any MediaNormalizing
     private let now: @Sendable () -> Date
+    /// Whether a source is a voice note rather than a meeting. Asked at
+    /// import time, while the file still sits where it was dropped.
+    private let isNote: @Sendable (URL) -> Bool
     private var cancellationRequested = false
     private var activeHash: Task<String, Error>?
     private var activeNormalization: Task<Void, Error>?
@@ -51,11 +54,13 @@ actor MediaImportCoordinator {
     init(
         root: URL,
         normalizer: any MediaNormalizing = MediaNormalizer(),
-        now: @escaping @Sendable () -> Date = Date.init
+        now: @escaping @Sendable () -> Date = Date.init,
+        isNote: @escaping @Sendable (URL) -> Bool = { VoiceNoteInbox.holds($0) }
     ) {
         self.root = root.standardizedFileURL.resolvingSymlinksInPath()
         self.normalizer = normalizer
         self.now = now
+        self.isNote = isNote
         Self.removeStaleStaging(in: self.root)
     }
 
@@ -166,7 +171,7 @@ actor MediaImportCoordinator {
         try checkCancellation()
 
         let importedAt = now()
-        let meta: [String: Any] = [
+        var meta: [String: Any] = [
             "title": source.deletingPathExtension().lastPathComponent,
             "started": ISO8601DateFormatter().string(from: importedAt),
             "ended": ISO8601DateFormatter().string(from: importedAt),
@@ -182,6 +187,7 @@ actor MediaImportCoordinator {
                 "sha256": digest,
             ],
         ]
+        if isNote(source) { meta["kind"] = SessionKind.note }
         let data = try JSONSerialization.data(
             withJSONObject: meta, options: [.prettyPrinted, .sortedKeys])
         // The completion marker is deliberately the last file written. A

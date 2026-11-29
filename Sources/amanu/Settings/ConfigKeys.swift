@@ -68,6 +68,8 @@ extension Config {
         case summaryOpenAICompatible = "summary.openai_compatible"
         case summaryOllamaBaseURL = "summary.ollama_base_url"
         case summaryTemplate = "summary.template"
+        case summaryNoteTemplate = "summary.note_template"
+        case importInbox = "import.inbox"
         case summaryKeyPath = "summary.api_key_path"
         case summaryOpenAIKeyPath = "summary.openai_api_key_path"
         case summaryOpenAICompatibleKeyPath = "summary.openai_compatible_api_key_path"

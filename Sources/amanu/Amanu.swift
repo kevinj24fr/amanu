@@ -302,6 +302,9 @@ final class AppController {
     private var automaticFeaturesStarted = false
     private var mediaImportTask: Task<Void, Never>?
     private var imports = ImportQueue()
+    /// The voice-note inbox. It only decides what is ready; the files go
+    /// through `importFiles` like anything dropped on a window.
+    private lazy var inbox = VoiceNoteInbox { [weak self] files in self?.importFiles(files) }
     /// The request to stop the importer mid-file, kept so that a run started
     /// after it can wait for it: arriving late, it would stop the new run.
     private var importStop: Task<Void, Never>?
@@ -457,6 +460,7 @@ final class AppController {
     private func startAutomaticFeatures(requestCalendarAccess: Bool) {
         guard !automaticFeaturesStarted else { return }
         automaticFeaturesStarted = true
+        inbox.start()
 
         Task { [transcription, root, self] in
             await transcription.setStatusHandler { status in
@@ -526,6 +530,7 @@ final class AppController {
                 combined.duplicates.append(contentsOf: result.duplicates)
                 combined.failures.append(contentsOf: result.failures)
                 combined.cancelled = combined.cancelled || result.cancelled
+                inbox.settle(result)
                 for imported in result.imported {
                     await transcription.enqueue(imported.session)
                 }

@@ -421,6 +421,13 @@ only values that differ from the defaults. A compact example:
 - `recordings_dir` selects the session folder; `keep_audio` retains the compact
   stereo archive after a successful transcript; `on_stop` is a shell command
   run after processing.
+- `import.inbox` names a voice-note inbox, off when unset. Amanu watches the
+  folder and imports any audio or video file that has sat untouched for ten
+  seconds, then moves it into `Imported/` (or `Failed/`) inside the folder.
+  Point it at a folder in iCloud Drive and a Voice Memo saved there from the
+  iPhone share sheet becomes a session on the Mac. Sessions that arrive this
+  way are marked `"kind": "note"` in `meta.json` and are summarized with
+  `summary.note_template` instead of the meeting template.
 - `on_stop` gets the session folder as its only argument and runs once per
   transcript, after naming and summarizing have had their pass — done,
   turned off, failed, or deferred for want of a model (a summary that arrives
@@ -474,7 +481,8 @@ only values that differ from the defaults. A compact example:
   `summary.openai_compatible_api_key_path`, or one pasted in Setup, which is
   kept in `~/.config/amanu/keys/openai-compatible`. `amanu doctor` walks the configured summary backend,
   including whether Ollama is answering and has the chosen model. `template` contains
-  the complete summary instructions and starts with Amanu's built-in default.
+  the complete summary instructions and starts with Amanu's built-in default;
+  `summary.note_template` does the same for voice notes from `import.inbox`.
   In Settings → Setup → My own key, choose OpenAI, Anthropic, or
   OpenAI-compatible. The compatible option exposes the server URL and uses its
   own key. `summary.openai_compatible: false` selects OpenAI’s API while keeping

@@ -57,6 +57,28 @@ struct MediaImportTests {
         #expect(normalized.processingFormat.channelCount == 1)
     }
 
+    @Test("A file from the voice-note inbox is marked as a note; others are not")
+    func inboxImportsAreNotes() async throws {
+        let root = try Self.temporaryDirectory("note-kind")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let memo = root.appendingPathComponent("memo.m4a")
+        let call = root.appendingPathComponent("call.wav")
+        try Data("memo".utf8).write(to: memo)
+        try Data("call".utf8).write(to: call)
+        let coordinator = MediaImportCoordinator(
+            root: root,
+            normalizer: StubNormalizer(failing: []),
+            isNote: { $0.lastPathComponent == "memo.m4a" })
+
+        let result = await coordinator.importFiles([memo, call])
+
+        let sessions = Dictionary(uniqueKeysWithValues: result.imported.map {
+            ($0.source.lastPathComponent, $0.session)
+        })
+        #expect(SessionKind.isNote(try #require(sessions["memo.m4a"])))
+        #expect(!SessionKind.isNote(try #require(sessions["call.wav"])))
+    }
+
     @Test("A bad file does not block later files in a sequential import")
     func failureDoesNotBlockTheBatch() async throws {
         let root = try Self.temporaryDirectory("batch")

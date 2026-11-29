@@ -304,6 +304,13 @@ enum SettingsSchema {
             Entry(["recordings_dir"], localised("Recordings folder", "Папка записей"),
                   localised("Where sessions land.", "Куда складываются встречи."),
                   .text, describedAs: "~/Recordings", askedInSetup: true),
+            Entry(["import", "inbox"], localised("Voice-note inbox", "Папка голосовых заметок"),
+                  localised(
+                      "A folder Amanu watches. Audio saved there is imported as a voice note, "
+                          + "summarized with the note template, and moved into Imported/ beside it.",
+                      "Папка, за которой следит Amanu. Звук, сохранённый туда, импортируется как "
+                          + "голосовая заметка, получает саммари по шаблону заметок и переносится в Imported/."),
+                  .text, describedAs: localised("off", "выключено")),
         ]),
 
         Section(title: localised("Transcription", "Расшифровка"), entries: [
@@ -417,6 +424,14 @@ enum SettingsSchema {
                       "Instructions sent to the model. Clear the field to restore the built-in template.",
                       "Инструкции для модели. Очистите поле, чтобы вернуть встроенный шаблон."),
                   .multilineText, default: SummaryTemplate.default),
+            Entry(["summary", "note_template"],
+                  localised("Voice-note template", "Шаблон голосовых заметок"),
+                  localised(
+                      "Instructions for recordings that arrive through the voice-note inbox. "
+                          + "Clear the field to restore the built-in template.",
+                      "Инструкции для записей из папки голосовых заметок. "
+                          + "Очистите поле, чтобы вернуть встроенный шаблон."),
+                  .multilineText, default: SummaryTemplate.note),
             Entry(["summary", "api_key_path"],
                   localised("Anthropic key file", "Файл ключа Anthropic"),
                   localised(

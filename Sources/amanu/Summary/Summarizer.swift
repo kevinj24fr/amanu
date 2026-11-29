@@ -63,7 +63,8 @@ enum Summarizer {
             do {
                 log("summarizing with \(backend.name)")
                 let markdown = try await produce(
-                    body: body, header: header, settings: settings, backend: backend
+                    body: body, header: header, settings: settings,
+                    isNote: SessionKind.isNote(dir), backend: backend
                 )
                 let text = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { throw LLMError.emptyResponse(backend.name) }
@@ -115,6 +116,30 @@ enum Summarizer {
 
     // MARK: - prompting
 
+    /// The instructions a session gets, by kind. A voice note is one person
+    /// with no "them", so the meeting prompt's speaker labels and headings
+    /// would only give the model something to invent against.
+    static func prompts(isNote: Bool, settings: Config.SummarySettings)
+        -> (system: String, template: String)
+    {
+        isNote
+            ? (noteSystemPrompt(language: settings.language), settings.noteTemplate)
+            : (systemPrompt(language: settings.language), settings.template)
+    }
+
+    private static func noteSystemPrompt(language: String?) -> String {
+        let target = language.map { "Write the note in \($0)." }
+            ?? "Write the note in the same language the voice note was spoken in."
+        return """
+        You are writing up a voice note from its transcript: one person thinking aloud.
+        \(target) Translate the section headings into that language too.
+        Invent nothing that isn't in the transcript, and keep the speaker's certainty as it was: \
+        a guess stays a guess.
+        The transcript is machine-made and contains recognition errors — read past odd \
+        words rather than treating them as meaningful.
+        """
+    }
+
     private static func systemPrompt(language: String?) -> String {
         let target = language.map { "Write the note in \($0)." }
             ?? "Write the note in the same language the meeting was held in."
@@ -142,13 +167,14 @@ enum Summarizer {
         body: String,
         header: String,
         settings: Config.SummarySettings,
+        isNote: Bool,
         backend: LLMBackend
     ) async throws -> String {
-        let system = systemPrompt(language: settings.language)
+        let (system, template) = prompts(isNote: isNote, settings: settings)
         let limit = min(maxCharsPerCall, backend.promptLimit ?? maxCharsPerCall)
         if body.count <= limit {
             return try await backend.call(system, singlePassPrompt(
-                body: body, header: header, template: settings.template))
+                body: body, header: header, template: template))
         }
 
         let chunks = split(body, limit: limit)
@@ -161,7 +187,7 @@ enum Summarizer {
         }
         return try await backend.call(
             system,
-            "\(header)\n\(mergeInstructions)\n\(settings.template)\n\n---\n"
+            "\(header)\n\(mergeInstructions)\n\(template)\n\n---\n"
                 + notes.joined(separator: "\n\n---\n\n")
         )
     }

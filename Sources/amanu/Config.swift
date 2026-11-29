@@ -37,6 +37,12 @@ enum Config {
         return Home.current.expanding(dir, isDirectory: true)
     }
 
+    /// The voice-note inbox, or nil when none is set — which is off.
+    static func importInbox() -> URL? {
+        guard let dir = text(.importInbox, in: load()) else { return nil }
+        return Home.current.expanding(dir, isDirectory: true)
+    }
+
     /// Shell command to spawn once a session is finished — transcript, names
     /// and summary — or right after recording, if transcription is disabled.
     static func onStop() -> String? {
@@ -475,6 +481,7 @@ enum Config {
         var ollamaModel = Config.defaultString(.summaryOllamaModel)
         var ollamaBaseURL = Config.defaultString(.summaryOllamaBaseURL)
         var template = Config.defaultString(.summaryTemplate)
+        var noteTemplate = Config.defaultString(.summaryNoteTemplate)
         var apiKeyPath: URL?
         /// Whether the file says anything about Ollama — a model or a server
         /// of its own. Without either, the Ollama at the end of `auto` is a
@@ -509,6 +516,7 @@ enum Config {
         }
         settings.ollamaBaseURL = string(.summaryOllamaBaseURL, in: root).trimmed
         settings.template = string(.summaryTemplate, in: root)
+        settings.noteTemplate = string(.summaryNoteTemplate, in: root)
         settings.apiKeyPath = text(.summaryKeyPath, in: root).map { Home.current.expanding($0) }
         settings.ollamaConfigured = text(.summaryOllamaModel, in: root) != nil
             || text(.summaryOllamaBaseURL, in: root) != nil
