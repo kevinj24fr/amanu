@@ -305,6 +305,8 @@ final class AppController {
     /// The voice-note inbox. It only decides what is ready; the files go
     /// through `importFiles` like anything dropped on a window.
     private lazy var inbox = VoiceNoteInbox { [weak self] files in self?.importFiles(files) }
+    /// A Pocket recorder's files, read in place where pocket-libre puts them.
+    private lazy var pocket = PocketFolder { [weak self] files in self?.importFiles(files) }
     /// The request to stop the importer mid-file, kept so that a run started
     /// after it can wait for it: arriving late, it would stop the new run.
     private var importStop: Task<Void, Never>?
@@ -464,6 +466,7 @@ final class AppController {
         guard !automaticFeaturesStarted else { return }
         automaticFeaturesStarted = true
         inbox.start()
+        pocket.start()
 
         Task { [transcription, root, self] in
             await transcription.setStatusHandler { status in
@@ -534,6 +537,7 @@ final class AppController {
                 combined.failures.append(contentsOf: result.failures)
                 combined.cancelled = combined.cancelled || result.cancelled
                 inbox.settle(result)
+                pocket.settle(result)
                 for imported in result.imported {
                     await transcription.enqueue(imported.session)
                 }

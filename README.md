@@ -17,6 +17,7 @@ home or updates itself.
 | **Ask your recordings** (menu bar, ⌘K; `amanu ask "…"`). | A question answered from every transcript and summary, with numbered citations that open the recording they came from. Passages are ranked on this Mac (BM25, no embeddings); only the best-matching ones go to the summary model, under the same rules as a summary. |
 | **Write up as…** styles (recordings window; `amanu summarize <folder> --style <name>`). | `brief`, `actions` and `research` are built in; any `<name>.md` in `~/.config/amanu/templates/` adds or replaces one. Written beside the summary as `summary.<name>.md`, so trying one costs nothing. |
 | **Mind maps** (`summary.mind_map`). | Ends each summary with a Mermaid mind map, which Obsidian and GitHub render. |
+| **Pocket recorder** (`import.pocket_folder`). | Recordings pulled off a Pocket by [pocket-libre](https://github.com/shahcolate/pocket-libre), over Bluetooth or the device's Wi-Fi, become sessions dated when they were recorded. No vendor app or cloud. |
 | **Export all…** (menu bar; `amanu export [--audio] [--to file.zip]`). | Every session's summary, transcript, speaker names and details in one zip, audio optional. |
 | Builds with Xcode 26.3 / Swift 6.2.4. | One capture callback was rejected by the newer compiler's data-race checks. |
 
@@ -205,8 +206,15 @@ only values that differ from the defaults. A compact example:
   iPhone share sheet becomes a session on the Mac. Sessions that arrive this
   way are marked `"kind": "note"` in `meta.json` and are summarized with
   `summary.note_template` instead of the meeting template.
-  Recordings from other apps (Pocket, Voice Memos, a phone recorder) come in
-  the same way: export or share the audio into the folder.
+  Recordings from other apps (Voice Memos, a phone recorder) come in the same
+  way: export or share the audio into the folder.
+- `import.pocket_folder` names the folder where
+  [pocket-libre](https://github.com/shahcolate/pocket-libre) saves a Pocket
+  recorder's MP3s (`~/Pocket Libre` by default), off when unset. Amanu imports
+  each recording once pocket-libre has verified its download, dates it from its
+  file name, and never changes the folder — pocket-libre downloads again
+  anything missing from it. What has been imported is remembered in
+  `~/.config/amanu/pocket-imported.json`.
 - `on_stop` gets the session folder as its only argument and runs once per
   transcript, after naming and summarizing have had their pass — done,
   turned off, failed, or deferred for want of a model (a summary that arrives

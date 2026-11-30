@@ -43,6 +43,12 @@ enum Config {
         return Home.current.expanding(dir, isDirectory: true)
     }
 
+    /// Where pocket-libre saves a Pocket recorder's MP3s, or nil when unset.
+    static func importPocketFolder() -> URL? {
+        guard let dir = text(.importPocketFolder, in: load()) else { return nil }
+        return Home.current.expanding(dir, isDirectory: true)
+    }
+
     /// Shell command to spawn once a session is finished — transcript, names
     /// and summary — or right after recording, if transcription is disabled.
     static func onStop() -> String? {

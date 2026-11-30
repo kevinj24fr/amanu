@@ -71,6 +71,7 @@ extension Config {
         case summaryNoteTemplate = "summary.note_template"
         case summaryMindMap = "summary.mind_map"
         case importInbox = "import.inbox"
+        case importPocketFolder = "import.pocket_folder"
         case summaryKeyPath = "summary.api_key_path"
         case summaryOpenAIKeyPath = "summary.openai_api_key_path"
         case summaryOpenAICompatibleKeyPath = "summary.openai_compatible_api_key_path"

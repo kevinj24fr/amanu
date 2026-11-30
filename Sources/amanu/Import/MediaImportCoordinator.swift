@@ -47,6 +47,9 @@ actor MediaImportCoordinator {
     /// Whether a source is a voice note rather than a meeting. Asked at
     /// import time, while the file still sits where it was dropped.
     private let isNote: @Sendable (URL) -> Bool
+    /// When a source was recorded, if its name says so — a Pocket file's
+    /// does. nil dates the session to the import.
+    private let recordedAt: @Sendable (URL) -> Date?
     private var cancellationRequested = false
     private var activeHash: Task<String, Error>?
     private var activeNormalization: Task<Void, Error>?
@@ -55,8 +58,12 @@ actor MediaImportCoordinator {
         root: URL,
         normalizer: any MediaNormalizing = MediaNormalizer(),
         now: @escaping @Sendable () -> Date = Date.init,
-        isNote: @escaping @Sendable (URL) -> Bool = { VoiceNoteInbox.holds($0) }
+        isNote: @escaping @Sendable (URL) -> Bool = { VoiceNoteInbox.holds($0) },
+        recordedAt: @escaping @Sendable (URL) -> Date? = {
+            PocketFolder.holds($0) ? PocketFolder.recordedAt($0) : nil
+        }
     ) {
+        self.recordedAt = recordedAt
         self.root = root.standardizedFileURL.resolvingSymlinksInPath()
         self.normalizer = normalizer
         self.now = now
@@ -170,12 +177,15 @@ actor MediaImportCoordinator {
         try await task.value
         try checkCancellation()
 
-        let importedAt = now()
+        let recorded = recordedAt(source)
+        let importedAt = recorded ?? now()
+        let seconds = max(1, Int(probe.duration.rounded(.up)))
         var meta: [String: Any] = [
-            "title": source.deletingPathExtension().lastPathComponent,
+            "title": recorded == nil ? source.deletingPathExtension().lastPathComponent : "Pocket recording",
             "started": ISO8601DateFormatter().string(from: importedAt),
-            "ended": ISO8601DateFormatter().string(from: importedAt),
-            "duration_seconds": max(1, Int(probe.duration.rounded(.up))),
+            "ended": ISO8601DateFormatter().string(
+                from: recorded.map { $0.addingTimeInterval(TimeInterval(seconds)) } ?? importedAt),
+            "duration_seconds": seconds,
             "trigger": "import",
             "stop_reason": "import",
             "files": ["source": "source.m4a"],

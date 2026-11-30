@@ -311,6 +311,13 @@ enum SettingsSchema {
                       "Папка, за которой следит Amanu. Звук, сохранённый туда, импортируется как "
                           + "голосовая заметка, получает саммари по шаблону заметок и переносится в Imported/."),
                   .text, describedAs: localised("off", "выключено")),
+            Entry(["import", "pocket_folder"], localised("Pocket recorder folder", "Папка диктофона Pocket"),
+                  localised(
+                      "Where pocket-libre saves recordings from a Pocket recorder. New ones are imported "
+                          + "with the time they were recorded; the folder itself is never changed.",
+                      "Куда pocket-libre сохраняет записи с диктофона Pocket. Новые импортируются "
+                          + "со временем записи; сама папка не меняется."),
+                  .text, describedAs: localised("off", "выключено")),
         ]),
 
         Section(title: localised("Transcription", "Расшифровка"), entries: [
