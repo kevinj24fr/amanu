@@ -10,7 +10,7 @@ struct Amanu: ParsableCommand {
         subcommands: [
             Run.self, Setup.self, Doctor.self, Install.self, Sessions.self, FormatTranscripts.self,
             ProcessSession.self,
-            Record.self,
+            Record.self, AskCommand.self, ExportCommand.self, SummarizeCommand.self,
         ],
         defaultSubcommand: Run.self
     )
@@ -337,6 +337,8 @@ final class AppController {
         menuBar.onOpenFolder = { [weak self] in self?.openFolder() }
         menuBar.onShowRecordings = { [weak self] in self?.showRecordings() }
         menuBar.onImport = { [weak self] in self?.chooseMediaToImport() }
+        menuBar.onAsk = { [weak self] in self?.showAsk() }
+        menuBar.onExport = { [weak self] in self?.exportAll() }
         menuBar.onShowWindow = { [weak self] in self?.showWindow() }
         menuBar.onShowSettings = { [weak self] in self?.showSettings() }
         menuBar.onShowSetup = { [weak self] in self?.showSetup() }
@@ -1015,6 +1017,41 @@ final class AppController {
     private func openFolder() {
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         NSWorkspace.shared.open(root)
+    }
+
+    private lazy var askWindow = AskWindow { [unowned self] in self.root }
+
+    private func showAsk() {
+        NSApp.activate(ignoringOtherApps: true)
+        askWindow.show()
+    }
+
+    /// Ask where, then zip off the main thread; the Finder shows the result.
+    private func exportAll() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = BulkExport.defaultName()
+        panel.allowedContentTypes = [.zip]
+        let audio = NSButton(
+            checkboxWithTitle: localised("Include audio", "Включить аудио"), target: nil, action: nil)
+        panel.accessoryView = audio
+        guard panel.runModal() == .OK, let archive = panel.url else { return }
+        let root = root
+        let withAudio = audio.state == .on
+        Task.detached {
+            let outcome = Result { try BulkExport.export(root: root, to: archive, audio: withAudio) }
+            await MainActor.run {
+                switch outcome {
+                case .success(let result):
+                    NSWorkspace.shared.activateFileViewerSelecting([result.archive])
+                case .failure(let error):
+                    let alert = NSAlert()
+                    alert.messageText = localised("Export failed", "Экспорт не удался")
+                    alert.informativeText = "\(error)"
+                    alert.runModal()
+                }
+            }
+        }
     }
 
     private func showRecordings() {

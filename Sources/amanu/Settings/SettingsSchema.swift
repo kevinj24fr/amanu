@@ -432,6 +432,14 @@ enum SettingsSchema {
                       "Инструкции для записей из папки голосовых заметок. "
                           + "Очистите поле, чтобы вернуть встроенный шаблон."),
                   .multilineText, default: SummaryTemplate.note),
+            Entry(["summary", "mind_map"],
+                  localised("Add a mind map", "Добавлять карту мыслей"),
+                  localised(
+                      "Ends each summary with a Mermaid mind map of its main ideas. It renders "
+                          + "in Obsidian, GitHub and most Markdown editors.",
+                      "Завершает каждое саммари картой мыслей Mermaid. Она отображается "
+                          + "в Obsidian, GitHub и большинстве редакторов Markdown."),
+                  .toggle, default: false),
             Entry(["summary", "api_key_path"],
                   localised("Anthropic key file", "Файл ключа Anthropic"),
                   localised(

@@ -62,9 +62,10 @@ enum Summarizer {
         for backend in backends {
             do {
                 log("summarizing with \(backend.name)")
+                let (system, template) = prompts(isNote: SessionKind.isNote(dir), settings: settings)
                 let markdown = try await produce(
-                    body: body, header: header, settings: settings,
-                    isNote: SessionKind.isNote(dir), backend: backend
+                    body: body, header: header, system: system, template: template,
+                    backend: backend
                 )
                 let text = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { throw LLMError.emptyResponse(backend.name) }
@@ -122,9 +123,72 @@ enum Summarizer {
     static func prompts(isNote: Bool, settings: Config.SummarySettings)
         -> (system: String, template: String)
     {
-        isNote
+        let (system, template) = isNote
             ? (noteSystemPrompt(language: settings.language), settings.noteTemplate)
             : (systemPrompt(language: settings.language), settings.template)
+        return (system, settings.mindMap ? template + "\n\n" + mindMapInstructions : template)
+    }
+
+    static let mindMapInstructions = """
+    Finish with a section "## Mind map" holding a Mermaid mind map of the main ideas \
+    and how they connect: a ```mermaid code block starting with "mindmap", one root \
+    node for the topic, at most three levels, short labels without brackets or quotes.
+    """
+
+    /// Write `summary.<style>.md` for a session that has a transcript, with
+    /// the style's instructions in place of the template. The default
+    /// summary and the session's state are left as they were.
+    static func restyle(_ dir: URL, style: String) async throws -> (file: URL, backend: String) {
+        guard let template = SummaryStyles.template(named: style) else {
+            throw RestyleFailure.unknownStyle(style, SummaryStyles.names())
+        }
+        guard let transcript = PostProcessor.readTranscript(dir) else {
+            throw RestyleFailure.noTranscript
+        }
+        let backends = MeetingEgress.backends(for: .summary)
+        guard !backends.isEmpty else { throw RestyleFailure.noBackend }
+
+        let names = SpeakerNames.read(from: dir)
+        let body = transcript.segments
+            .map { "\(names?.name(for: $0.speaker) ?? $0.speaker): \($0.text)" }
+            .joined(separator: "\n")
+        var settings = Config.summary()
+        settings.template = template
+        settings.noteTemplate = template
+        let (system, full) = prompts(isNote: SessionKind.isNote(dir), settings: settings)
+        var errors: [String] = []
+        for backend in backends {
+            do {
+                let text = try await produce(
+                    body: body, header: "", system: system, template: full, backend: backend)
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { throw LLMError.emptyResponse(backend.name) }
+                let file = SummaryStyles.file(for: style, in: dir)
+                try Data((text + "\n").utf8).write(to: file, options: .atomic)
+                appendSessionLog("\(style) summary written by \(backend.name)", to: dir)
+                return (file, backend.name)
+            } catch {
+                errors.append("\(backend.name): \(error)")
+            }
+        }
+        throw RestyleFailure.allFailed(errors)
+    }
+
+    enum RestyleFailure: Error, CustomStringConvertible {
+        case unknownStyle(String, [String])
+        case noTranscript
+        case noBackend
+        case allFailed([String])
+
+        var description: String {
+            switch self {
+            case .unknownStyle(let name, let known):
+                return "No style called \(name). Styles: \(known.joined(separator: ", "))."
+            case .noTranscript: return "This recording has no transcript yet."
+            case .noBackend: return "No model may read recordings: summaries are off, or no backend is set up."
+            case .allFailed(let errors): return "No backend answered: " + errors.joined(separator: "; ")
+            }
+        }
     }
 
     private static func noteSystemPrompt(language: String?) -> String {
@@ -166,11 +230,10 @@ enum Summarizer {
     private static func produce(
         body: String,
         header: String,
-        settings: Config.SummarySettings,
-        isNote: Bool,
+        system: String,
+        template: String,
         backend: LLMBackend
     ) async throws -> String {
-        let (system, template) = prompts(isNote: isNote, settings: settings)
         let limit = min(maxCharsPerCall, backend.promptLimit ?? maxCharsPerCall)
         if body.count <= limit {
             return try await backend.call(system, singlePassPrompt(

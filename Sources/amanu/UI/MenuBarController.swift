@@ -43,6 +43,8 @@ final class MenuBarController {
     var onOpenFolder: (() -> Void)?
     var onShowRecordings: (() -> Void)?
     var onImport: (() -> Void)?
+    var onAsk: (() -> Void)?
+    var onExport: (() -> Void)?
     var onShowWindow: (() -> Void)?
     var onShowSettings: (() -> Void)?
     var onShowSetup: (() -> Void)?
@@ -145,6 +147,20 @@ final class MenuBarController {
         )
         menu.addItem(recordings)
 
+        let askItem = NSMenuItem(
+            title: localised("Ask your recordings…", "Спросить записи…"),
+            action: #selector(askClicked),
+            keyEquivalent: "k"
+        )
+        menu.addItem(askItem)
+
+        let exportItem = NSMenuItem(
+            title: localised("Export all…", "Экспортировать всё…"),
+            action: #selector(exportClicked),
+            keyEquivalent: ""
+        )
+        menu.addItem(exportItem)
+
         let importItem = NSMenuItem(
             title: localised("Import…", "Импортировать…"),
             action: #selector(importClicked),
@@ -189,7 +205,7 @@ final class MenuBarController {
 
         for item in [
             toggleItem, noteItem, pauseItem, autoRecordItem, showWindow, openFolder,
-            recordings, importItem, settings, setupItem, about, quit,
+            recordings, askItem, exportItem, importItem, settings, setupItem, about, quit,
             configProblemItem,
         ] {
             item.target = self
@@ -349,6 +365,8 @@ final class MenuBarController {
     @objc private func openFolderClicked() { onOpenFolder?() }
     @objc private func showRecordingsClicked() { onShowRecordings?() }
     @objc private func importClicked() { onImport?() }
+    @objc private func askClicked() { onAsk?() }
+    @objc private func exportClicked() { onExport?() }
     @objc private func showAboutClicked() { onShowAbout?() }
     @objc private func quitClicked() { onQuit?() }
 }

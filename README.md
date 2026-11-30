@@ -14,6 +14,10 @@ home or updates itself.
 | **Record voice note** in the menu bar (⌘N). | A thought at the Mac is one click away, and is summarized as a note rather than as a meeting. |
 | **Voice-note inbox** (`import.inbox`). | A Voice Memo saved from the iPhone into an iCloud Drive folder arrives as a session on the Mac without opening it. |
 | **Voice-note summaries** (`summary.note_template`). | A monologue has no decisions or action items. Notes get their own prompt: the idea, the reasoning given, how it could be tested, the next step, open questions — and nothing proposed that the speaker did not say. |
+| **Ask your recordings** (menu bar, ⌘K; `amanu ask "…"`). | A question answered from every transcript and summary, with numbered citations that open the recording they came from. Passages are ranked on this Mac (BM25, no embeddings); only the best-matching ones go to the summary model, under the same rules as a summary. |
+| **Write up as…** styles (recordings window; `amanu summarize <folder> --style <name>`). | `brief`, `actions` and `research` are built in; any `<name>.md` in `~/.config/amanu/templates/` adds or replaces one. Written beside the summary as `summary.<name>.md`, so trying one costs nothing. |
+| **Mind maps** (`summary.mind_map`). | Ends each summary with a Mermaid mind map, which Obsidian and GitHub render. |
+| **Export all…** (menu bar; `amanu export [--audio] [--to file.zip]`). | Every session's summary, transcript, speaker names and details in one zip, audio optional. |
 | Builds with Xcode 26.3 / Swift 6.2.4. | One capture callback was rejected by the newer compiler's data-race checks. |
 
 Everything else — automatic recording, separate mic and call tracks, local and
@@ -201,6 +205,8 @@ only values that differ from the defaults. A compact example:
   iPhone share sheet becomes a session on the Mac. Sessions that arrive this
   way are marked `"kind": "note"` in `meta.json` and are summarized with
   `summary.note_template` instead of the meeting template.
+  Recordings from other apps (Pocket, Voice Memos, a phone recorder) come in
+  the same way: export or share the audio into the folder.
 - `on_stop` gets the session folder as its only argument and runs once per
   transcript, after naming and summarizing have had their pass — done,
   turned off, failed, or deferred for want of a model (a summary that arrives
@@ -256,6 +262,8 @@ only values that differ from the defaults. A compact example:
   including whether Ollama is answering and has the chosen model. `template` contains
   the complete summary instructions and starts with Amanu's built-in default;
   `summary.note_template` does the same for voice notes from `import.inbox`.
+  `summary.mind_map` (off by default) adds a Mermaid mind map to the end of
+  every summary.
   In Settings → Setup → My own key, choose OpenAI, Anthropic, or
   OpenAI-compatible. The compatible option exposes the server URL and uses its
   own key. `summary.openai_compatible: false` selects OpenAI’s API while keeping

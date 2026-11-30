@@ -101,7 +101,7 @@ enum MeetingEgress {
             key.map { digest($0) } ?? "-"
         }
         if purpose == .summary {
-            parts += [summary.template, summary.language ?? "-"]
+            parts += [summary.template, summary.language ?? "-", summary.mindMap ? "map" : "-"]
         }
         return String(digest(parts.joined(separator: "\u{1F}")).prefix(16))
     }

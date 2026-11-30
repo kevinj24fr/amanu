@@ -38,6 +38,7 @@ final class RecordingsWindow: NSObject {
     private let finishButton = NSButton()
     private let retranscribeButton = NSButton()
     private let openTranscriptButton = NSButton()
+    private let styleButton = NSButton()
     private let openFolderButton = NSButton()
     private let deleteButton = NSButton()
     private let importButton = NSButton()
@@ -192,6 +193,7 @@ final class RecordingsWindow: NSObject {
              localised("Re-transcribe", "Расшифровать заново"), #selector(retranscribeClicked)),
             (openTranscriptButton,
              localised("Open transcript", "Открыть расшифровку"), #selector(openTranscriptClicked)),
+            (styleButton, localised("Write up as…", "Оформить как…"), #selector(styleClicked)),
             (openFolderButton, localised("Open folder", "Открыть папку"), #selector(openFolderClicked)),
             (deleteButton, localised("Delete", "Удалить"), #selector(deleteClicked)),
         ] as [(NSButton, String, Selector)] {
@@ -215,7 +217,7 @@ final class RecordingsWindow: NSObject {
         toolbar.heightAnchor.constraint(equalTo: importButton.heightAnchor).isActive = true
 
         let processingButtons = NSStackView(views: [
-            finishButton, retranscribeButton, openTranscriptButton,
+            finishButton, retranscribeButton, openTranscriptButton, styleButton,
             openFolderButton, deleteButton,
         ])
         processingButtons.orientation = .horizontal
@@ -567,6 +569,7 @@ final class RecordingsWindow: NSObject {
             PostProcessor.readTranscript($0) != nil || FileManager.default.fileExists(
                 atPath: $0.appendingPathComponent("transcript.md").path)
         } ?? false)
+        styleButton.isEnabled = !working && item?.transcript == .done
         openFolderButton.isEnabled = item != nil
         deleteButton.isEnabled = !working && item != nil
         busyLabel.isHidden = !working
@@ -680,6 +683,48 @@ final class RecordingsWindow: NSObject {
                 if work.isEmpty { say(Self.nothingDoneLine(for: item.dir), about: item) }
             }
         }
+    }
+
+    /// The styles a recording can be written up in, as a menu under the
+    /// button. The result opens once written; the summary is untouched.
+    @objc private func styleClicked(_ sender: NSButton) {
+        let menu = NSMenu()
+        for name in SummaryStyles.names() {
+            let entry = NSMenuItem(title: name, action: #selector(styleChosen(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = name
+            menu.addItem(entry)
+        }
+        menu.addItem(.separator())
+        let folder = NSMenuItem(
+            title: localised("Add your own…", "Добавить свой…"),
+            action: #selector(openStylesFolder), keyEquivalent: "")
+        folder.target = self
+        menu.addItem(folder)
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+    }
+
+    @objc private func styleChosen(_ sender: NSMenuItem) {
+        guard let item = selected, let style = sender.representedObject as? String else { return }
+        working = true
+        updateButtons()
+        Task {
+            let outcome: Result<(file: URL, backend: String), Error>
+            do { outcome = .success(try await Summarizer.restyle(item.dir, style: style)) }
+            catch { outcome = .failure(error) }
+            working = false
+            reload()
+            switch outcome {
+            case .success(let written): NSWorkspace.shared.open(written.file)
+            case .failure(let error): say("\(error)", about: item)
+            }
+        }
+    }
+
+    @objc private func openStylesFolder() {
+        let folder = SummaryStyles.folder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(folder)
     }
 
     /// What to say when Finish processing came back having done nothing.
